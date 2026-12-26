@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://displayshot.local/schema/v1/envelope-request.schema.json",
+  "title": "DisplayShot Automation Request Envelope v1",
+  "description": "Strict v1 automation request envelope for DisplayShot CLI and optional MCP stdio adapter (Section 5.5).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "requestId",
+    "command"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0",
+      "description": "Envelope schema major.minor version."
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "description": "Caller-assigned unique correlation identifier for this command invocation."
+    },
+    "command": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+      "description": "Canonical dotted command identifier (e.g. system.capabilities, image.render, document.apply)."
+    },
+    "sessionId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "description": "Optional active visible session reference obtained from session.request."
+    },
+    "parameters": {
+      "type": "object",
+      "default": {},
+      "description": "Command-specific typed parameters."
+    }
+  }
+}

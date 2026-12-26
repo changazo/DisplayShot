@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "1.0",
+  "protocolVersion": "1.0",
+  "notes": [
+    "Exit code 1 is intentionally unassigned in the v1 automation contract so unstructured CLR/OS runtime failures are never confused with typed DisplayShot protocol outcomes.",
+    "job.status returns exit 0 if the status query itself succeeds even when the queried async job has failed (the job terminal state is reported in data).",
+    "job.wait returns exit 0 with status=pending if the wait deadline elapsed while the job remains active; terminal completion maps to the corresponding exit code.",
+    "A crash or EOF without a valid JSON response envelope implies OUTCOME_UNKNOWN; callers must not blindly retry mutating requests."
+  ],
+  "exitCodes": [
+    {
+      "exitCode": 0,
+      "primaryCode": "OK",
+      "aliases": ["OK", "ACCEPTED", "PENDING"],
+      "statusValues": ["completed", "accepted", "pending"],
+      "description": "Successfully completed synchronous action, accepted async job, or successfully queried pending/job state."
+    },
+    {
+      "exitCode": 2,
+      "primaryCode": "INVALID_ARGUMENT",
+      "aliases": ["INVALID_ARGUMENT"],
+      "statusValues": ["error"],
+      "description": "Malformed JSON, schema validation failure, duplicate key, unknown command, conflicting parameters, or out-of-bounds coordinates."
+    },
+    {
+      "exitCode": 3,
+      "primaryCode": "UNSUPPORTED_FEATURE",
+      "aliases": ["UNSUPPORTED_FEATURE"],
+      "statusValues": ["error"],
+      "description": "Feature not in compiled edition, optional provider/pack not provisioned, or unsupported host/OS capability."
+    },
+    {
+      "exitCode": 4,
+      "primaryCode": "CANCELLED",
+      "aliases": ["CANCELLED"],
+      "statusValues": ["error"],
+      "description": "Operation or capture explicitly cancelled by the user or an authorized cancel request."
+    },
+    {
+      "exitCode": 5,
+      "primaryCode": "APPROVAL_REQUIRED",
+      "aliases": ["APPROVAL_REQUIRED", "APPROVAL_DENIED"],
+      "statusValues": ["error"],
+      "description": "Required interactive user approval missing, pending without UI grant, or explicitly denied."
+    },
+    {
+      "exitCode": 6,
+      "primaryCode": "BUSY",
+      "aliases": ["BUSY", "REVISION_CONFLICT", "INSTANCE_CONFLICT"],
+      "statusValues": ["error"],
+      "description": "Exclusive desktop capture lease held, document/project expectedRevision mismatch, or edition/profile instance conflict."
+    },
+    {
+      "exitCode": 7,
+      "primaryCode": "IO_ERROR",
+      "aliases": ["IO_ERROR", "NEEDS_WRITABLE_ROOT"],
+      "statusValues": ["error"],
+      "description": "Filesystem read/write failure, missing writable data root, path scope rejection, or corrupt/truncated input."
+    },
+    {
+      "exitCode": 8,
+      "primaryCode": "LIMIT_EXCEEDED",
+      "aliases": ["LIMIT_EXCEEDED"],
+      "statusValues": ["error"],
+      "description": "Configured request size, JSON depth, pixel/dimension budget, batch count, or session/pin/job quota exceeded."
+    },
+    {
+      "exitCode": 9,
+      "primaryCode": "SESSION_EXPIRED",
+      "aliases": ["SESSION_EXPIRED", "STALE_HANDLE"],
+      "statusValues": ["error"],
+      "description": "Session grant expired/revoked, artifact lease expired, or live document/pin handle no longer valid."
+    },
+    {
+      "exitCode": 10,
+      "primaryCode": "INTERNAL_ERROR",
+      "aliases": ["INTERNAL_ERROR", "OUTCOME_UNKNOWN"],
+      "statusValues": ["error"],
+      "description": "Unexpected internal failure or lost result across crash/disconnect where commit state cannot be verified."
+    },
+    {
+      "exitCode": 11,
+      "primaryCode": "VERSION_MISMATCH",
+      "aliases": ["VERSION_MISMATCH", "EDITION_MISMATCH"],
+      "statusValues": ["error"],
+      "description": "Incompatible CLI/GUI/MCP protocol major version or mismatched edition binary/profile."
+    }
+  ],
+  "subcodes": [
+    {
+      "subcode": "SOURCE_CHANGED",
+      "exitCode": 6,
+      "primaryCode": "REVISION_CONFLICT",
+      "sectionRef": "5.5",
+      "description": "Source image fingerprint (SHA-256) or dimensions no longer match the project manifest or active session source."
+    },
+    {
+      "subcode": "TOPOLOGY_CHANGED",
+      "exitCode": 6,
+      "primaryCode": "BUSY",
+      "sectionRef": "5.5",
+      "description": "Monitor layout, DPI scaling, or virtual desktop bounds changed during capture or repeat-region check."
+    },
+    {
+      "subcode": "TARGET_AMBIGUOUS",
+      "exitCode": 2,
+      "primaryCode": "INVALID_ARGUMENT",
+      "sectionRef": "5.5",
+      "description": "Selected window, scroll region, or OCR/pin target could not be uniquely resolved without user disambiguation."
+    },
+    {
+      "subcode": "PROTECTED_UNAVAILABLE",
+      "exitCode": 3,
+      "primaryCode": "UNSUPPORTED_FEATURE",
+      "sectionRef": "5.5",
+      "description": "Target window or surface is OS-protected, minimized, or on a locked/inactive desktop session."
+    },
+    {
+      "subcode": "TIMEOUT",
+      "exitCode": 10,
+      "primaryCode": "INTERNAL_ERROR",
+      "sectionRef": "5.5",
+      "description": "Worker, IPC request, or user-approval prompt exceeded its finite deadline."
+    },
+    {
+      "subcode": "CLIPBOARD_BUSY",
+      "exitCode": 6,
+      "primaryCode": "BUSY",
+      "sectionRef": "5.5",
+      "description": "OS clipboard open/write contention exceeded bounded retries or clipboard changed during operation."
+    },
+    {
+      "subcode": "DUPLICATE_KEY",
+      "exitCode": 2,
+      "primaryCode": "INVALID_ARGUMENT",
+      "sectionRef": "5.5",
+      "description": "Input JSON payload contained duplicate object keys."
+    },
+    {
+      "subcode": "UNKNOWN_COMMAND",
+      "exitCode": 2,
+      "primaryCode": "INVALID_ARGUMENT",
+      "sectionRef": "5.5",
+      "description": "Requested command identifier is not recognized in the v1 command catalog."
+    },
+    {
+      "subcode": "SCHEMA_VALIDATION_FAILED",
+      "exitCode": 2,
+      "primaryCode": "INVALID_ARGUMENT",
+      "sectionRef": "5.5",
+      "description": "Request envelope, annotation plan, or compose spec failed strict JSON Schema validation."
+    },
+    {
+      "subcode": "NOT_IN_EDITION",
+      "exitCode": 3,
+      "primaryCode": "UNSUPPORTED_FEATURE",
+      "sectionRef": "2.3/5.5",
+      "description": "Command, mark kind, or mode belongs to Eccentric and is absent from Basic."
+    },
+    {
+      "subcode": "NOT_PROVISIONED",
+      "exitCode": 3,
+      "primaryCode": "UNSUPPORTED_FEATURE",
+      "sectionRef": "2.3/5.5",
+      "description": "Optional offline provider/pack (e.g. OCR, barcode, codec) is not installed or failed manifest verification."
+    },
+    {
+      "subcode": "UNAVAILABLE_ON_THIS_HOST",
+      "exitCode": 3,
+      "primaryCode": "UNSUPPORTED_FEATURE",
+      "sectionRef": "2.3",
+      "description": "Required OS API, codec, or hardware capability is unavailable on this Windows build/edition."
+    },
+    {
+      "subcode": "GUI_NOT_FOUND",
+      "exitCode": 3,
+      "primaryCode": "UNSUPPORTED_FEATURE",
+      "sectionRef": "5.4",
+      "description": "Interactive command requested when compatible edition GUI executable or interactive session is unavailable."
+    },
+    {
+      "subcode": "APPROVAL_DENIED",
+      "exitCode": 5,
+      "primaryCode": "APPROVAL_DENIED",
+      "sectionRef": "5.5",
+      "description": "User explicitly rejected the capture, session, or disclosure request."
+    },
+    {
+      "subcode": "REVISION_CONFLICT",
+      "exitCode": 6,
+      "primaryCode": "REVISION_CONFLICT",
+      "sectionRef": "5.5",
+      "description": "Supplied expectedRevision does not match the current project or live document revision."
+    },
+    {
+      "subcode": "INSTANCE_CONFLICT",
+      "exitCode": 6,
+      "primaryCode": "INSTANCE_CONFLICT",
+      "sectionRef": "2.4/5.5",
+      "description": "An active resident instance of the same edition is running from a different installation or profile path."
+    },
+    {
+      "subcode": "DUPLICATE_REQUEST_MISMATCH",
+      "exitCode": 2,
+      "primaryCode": "INVALID_ARGUMENT",
+      "sectionRef": "5.5",
+      "description": "Reused requestId within the active session idempotency window with a differing payload."
+    },
+    {
+      "subcode": "NEEDS_WRITABLE_ROOT",
+      "exitCode": 7,
+      "primaryCode": "IO_ERROR",
+      "sectionRef": "2.3/5.5",
+      "description": "Portable application directory is read-only and no user-approved writable data root is configured."
+    },
+    {
+      "subcode": "PATH_OUT_OF_SCOPE",
+      "exitCode": 7,
+      "primaryCode": "IO_ERROR",
+      "sectionRef": "5.6",
+      "description": "Resolved path escapes the declared workspace, uses UNC/device/remote syntax, or changed via reparse point."
+    },
+    {
+      "subcode": "CORRUPT_OR_TRUNCATED_INPUT",
+      "exitCode": 2,
+      "primaryCode": "INVALID_ARGUMENT",
+      "sectionRef": "5.6",
+      "description": "Input image or manifest could not be decoded due to invalid header, truncation, or malformed format."
+    },
+    {
+      "subcode": "PIN_CLOSED",
+      "exitCode": 9,
+      "primaryCode": "SESSION_EXPIRED",
+      "sectionRef": "3.3",
+      "description": "Target floating pin was closed by the user."
+    },
+    {
+      "subcode": "NOT_OWNER",
+      "exitCode": 9,
+      "primaryCode": "SESSION_EXPIRED",
+      "sectionRef": "3.3",
+      "description": "Target pin was adopted by the user or belongs to another scope and can no longer be mutated by the agent."
+    },
+    {
+      "subcode": "OUTCOME_UNKNOWN",
+      "exitCode": 10,
+      "primaryCode": "OUTCOME_UNKNOWN",
+      "sectionRef": "5.5",
+      "description": "Process or IPC connection terminated before result receipt publication; reconcile before retrying."
+    },
+    {
+      "subcode": "EDITION_MISMATCH",
+      "exitCode": 11,
+      "primaryCode": "EDITION_MISMATCH",
+      "sectionRef": "2.2/5.5",
+      "description": "CLI/MCP caller edition does not match the target GUI executable or project manifest edition."
+    }
+  ]
+}

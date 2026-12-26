@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://displayshot.local/schema/v1/project-manifest.schema.json",
+  "title": "DisplayShot Saved Project Manifest v1",
+  "description": "Opt-in persistent JSON project manifest with immutable source fingerprint, stable object IDs, monotonic revision, and bounded undo/redo stacks (Section 5.5).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "projectId",
+    "edition",
+    "revision",
+    "coordinateSpace",
+    "source",
+    "objects",
+    "undoStack",
+    "redoStack"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "projectId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "edition": {
+      "type": "string",
+      "enum": ["basic", "eccentric"]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "coordinateSpace": {
+      "const": "image-local-physical-pixels"
+    },
+    "createdAtUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAtUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "widthPx", "heightPx", "sensitive"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^(?!\\\\\\\\)(?![A-Za-z][A-Za-z0-9+.-]*://).+",
+          "description": "Relative or workspace-scoped local source image path; no UNC or remote URI schemes."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{64}$"
+        },
+        "widthPx": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "heightPx": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sensitive": {
+          "type": "boolean",
+          "description": "True when the referenced source contains unredacted sensitive material."
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "objects": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "allOf": [
+          { "$ref": "annotation-plan.schema.json#/$defs/annotationObject" },
+          {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            }
+          }
+        ]
+      }
+    },
+    "undoStack": {
+      "type": "array",
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/historyTransaction" }
+    },
+    "redoStack": {
+      "type": "array",
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/historyTransaction" }
+    }
+  },
+  "$defs": {
+    "historyTransaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revision", "op", "targetIds"],
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "op": {
+          "type": "string",
+          "enum": ["add", "update", "delete", "duplicate", "reorder", "batch"]
+        },
+        "targetIds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "before": {
+          "type": ["array", "null"],
+          "items": { "type": "object" }
+        },
+        "after": {
+          "type": ["array", "null"],
+          "items": { "type": "object" }
+        },
+        "timestampUtc": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

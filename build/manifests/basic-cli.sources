@@ -1,0 +1,13 @@
+src/Common/AnnotationModel.cs
+src/Common/ArtifactLeaseStore.cs
+src/Common/AutomationContracts.cs
+src/Common/CommonRenderer.cs
+src/Common/EditionIdentity.cs
+src/Common/Geometry.cs
+src/Common/ImageFileCodec.cs
+src/Common/InteractiveHandoff.cs
+src/Common/PathSafety.cs
+src/Common/ProjectStore.cs
+src/Common/StrictJson.cs
+src/BasicCli/AssemblyInfo.cs
+src/BasicCli/BasicCliProgram.cs

@@ -242,19 +242,511 @@ def glyph_pen(diameter):
     return finish(im, 28, 28)
 
 
+def _find_font(candidates):
+    for p in candidates:
+        if p and os.path.isfile(p):
+            return p
+    return None
+
+
+def load_sans_bold(px):
+    p = _find_font([
+        SANS_SEMIBOLD,
+        os.path.join(FONTS, "segoeuib.ttf"),
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    ])
+    return ImageFont.truetype(p, int(px)) if p else ImageFont.load_default()
+
+
+# --------------------------------------------------------------------------------------------
+# Eccentric-only supersampled glyphs (assets/eccentric/*.png, 32x32 design units -> 128x128).
+# Strictly excluded from Basic's 17-resource manifest so DisplayShot.exe remains unchanged.
+
+def glyph_highlight():
+    """Chisel-tip highlighter marker over a translucent highlight stroke."""
+    im, d = canvas(32, 32)
+    d.rounded_rectangle(s((6, 21.5, 25, 25.5)), radius=s(1.6), fill=LAVENDER + (115,))
+    # Marker body (angled parallelogram)
+    body = [(11.5, 16.0), (20.5, 7.0), (25.0, 11.5), (16.0, 20.5)]
+    d.polygon([tuple(s(p)) for p in body], outline=LAVENDER, width=int(s(1.8)))
+    d.polygon([tuple(s(p)) for p in [(15.2, 12.3), (20.5, 7.0), (25.0, 11.5), (19.7, 16.8)]], fill=LAVENDER)
+    # Chisel tip
+    tip = [(11.5, 16.0), (16.0, 20.5), (10.5, 22.0), (8.2, 19.7)]
+    d.polygon([tuple(s(p)) for p in tip], fill=LAVENDER)
+    return finish(im, 32, 32)
+
+
+def glyph_step():
+    """Auto-numbered step badge: filled Lavender circle with crisp '1' cutout."""
+    im, d = canvas(32, 32)
+    d.ellipse(s((6, 6, 26, 26)), fill=LAVENDER)
+    f = load_sans_bold(s(15.5))
+    d.text((s(16), s(16.2)), "1", font=f, fill=(0, 0, 0, 0), anchor="mm")
+    return finish(im, 32, 32)
+
+
+def glyph_spotlight():
+    """Spotlight dim frame with crisp illuminated center aperture."""
+    im, d = canvas(32, 32)
+    # Soft outer frame representing dimmed region
+    d.rounded_rectangle(s((5.5, 7, 26.5, 25)), radius=s(2.5), fill=LAVENDER + (68,), outline=LAVENDER, width=int(s(1.8)))
+    # Clear illuminated cutout + crisp bright ring
+    d.ellipse(s((10.5, 10.5, 21.5, 21.5)), fill=(0, 0, 0, 0))
+    d.ellipse(s((10.5, 10.5, 21.5, 21.5)), outline=LAVENDER, width=int(s(2.0)))
+    return finish(im, 32, 32)
+
+
+def glyph_redact():
+    """Irreversible opaque solid redaction bar (distinct from pixelate mosaic)."""
+    im, d = canvas(32, 32)
+    d.rounded_rectangle(s((5.5, 9.5, 26.5, 22.5)), radius=s(2.2), fill=LAVENDER)
+    # Crisp cutout keyhole/shield notch in center to signify secure masking
+    d.ellipse(s((13.6, 12.6, 18.4, 17.4)), fill=(0, 0, 0, 0))
+    d.rectangle(s((14.9, 16.2, 17.1, 19.8)), fill=(0, 0, 0, 0))
+    return finish(im, 32, 32)
+
+
+def glyph_blur():
+    """Cosmetic blur: concentric soft-alpha Gaussian rings."""
+    im, d = canvas(32, 32)
+    d.ellipse(s((6.0, 6.0, 26.0, 26.0)), fill=LAVENDER + (52,))
+    d.ellipse(s((9.0, 9.0, 23.0, 23.0)), fill=LAVENDER + (115,))
+    d.ellipse(s((12.0, 12.0, 20.0, 20.0)), fill=LAVENDER + (205,))
+    d.ellipse(s((14.2, 14.2, 17.8, 17.8)), fill=LAVENDER + (255,))
+    return finish(im, 32, 32)
+
+
+def glyph_eraser():
+    """Object eraser: angled block eraser over cleared baseline."""
+    im, d = canvas(32, 32)
+    rounded_line(d, [(7, 24.5), (25, 24.5)], 2.0, LAVENDER + (140,))
+    # Back half filled, front half outlined
+    top = [(14.5, 7.5), (24.5, 13.5), (19.5, 20.5), (9.5, 14.5)]
+    bot = [(9.5, 14.5), (19.5, 20.5), (16.5, 24.0), (10.5, 24.0), (7.5, 18.5)]
+    d.polygon([tuple(s(p)) for p in top], fill=LAVENDER)
+    d.polygon([tuple(s(p)) for p in bot], outline=LAVENDER, width=int(s(2.0)))
+    return finish(im, 32, 32)
+
+
+def glyph_eyedropper():
+    """Precision eyedropper pipette."""
+    im, d = canvas(32, 32)
+    # Bulb
+    d.ellipse(s((18.5, 6.0, 26.0, 13.5)), fill=LAVENDER)
+    # Collar
+    rounded_line(d, [(16.5, 9.5), (22.5, 15.5)], 2.4, LAVENDER)
+    # Barrel
+    tube = [(18.5, 12.0), (20.8, 14.3), (12.0, 23.1), (9.7, 20.8)]
+    d.polygon([tuple(s(p)) for p in tube], outline=LAVENDER, width=int(s(1.9)))
+    # Tip
+    rounded_line(d, [(10.8, 22.0), (7.0, 25.5)], 2.0, LAVENDER)
+    return finish(im, 32, 32)
+
+
+def glyph_pin():
+    """Always-on-top diagonal pushpin."""
+    im, d = canvas(32, 32)
+    # Pin head & neck
+    rounded_line(d, [(17.5, 6.8), (25.2, 14.5)], 2.8, LAVENDER)
+    d.polygon([tuple(s(p)) for p in [(18.2, 9.5), (22.5, 13.8), (16.8, 19.5), (12.5, 15.2)]], fill=LAVENDER)
+    rounded_line(d, [(10.5, 13.8), (18.2, 21.5)], 2.6, LAVENDER)
+    # Needle
+    rounded_line(d, [(13.8, 18.2), (7.0, 25.0)], 2.2, LAVENDER)
+    return finish(im, 32, 32)
+
+
+def glyph_beautify():
+    """Beautify & Compose: framed rounded card with 4-point sparkle."""
+    im, d = canvas(32, 32)
+    d.rounded_rectangle(s((6.5, 9.5, 22.5, 24.5)), radius=s(3.0), outline=LAVENDER, width=int(s(2.0)))
+    # Sparkle at top-right
+    cx, cy = 22.5, 9.5
+    spark = [
+        (cx, cy - 4.6), (cx + 1.3, cy - 1.3),
+        (cx + 4.6, cy), (cx + 1.3, cy + 1.3),
+        (cx, cy + 4.6), (cx - 1.3, cy + 1.3),
+        (cx - 4.6, cy), (cx - 1.3, cy - 1.3),
+    ]
+    d.polygon([tuple(s(p)) for p in spark], fill=LAVENDER)
+    return finish(im, 32, 32)
+
+
+def glyph_ocr():
+    """Offline OCR: 4 corner scan brackets framing clean text lines."""
+    im, d = canvas(32, 32)
+    w = 2.1
+    # Corners
+    rounded_line(d, [(6.5, 11.5), (6.5, 6.5), (11.5, 6.5)], w, LAVENDER)
+    rounded_line(d, [(20.5, 6.5), (25.5, 6.5), (25.5, 11.5)], w, LAVENDER)
+    rounded_line(d, [(6.5, 20.5), (6.5, 25.5), (11.5, 25.5)], w, LAVENDER)
+    rounded_line(d, [(20.5, 25.5), (25.5, 25.5), (25.5, 20.5)], w, LAVENDER)
+    # Text lines inside
+    rounded_line(d, [(10.5, 12.2), (21.5, 12.2)], 2.1, LAVENDER)
+    rounded_line(d, [(10.5, 16.2), (21.5, 16.2)], 2.1, LAVENDER)
+    rounded_line(d, [(10.5, 20.2), (17.5, 20.2)], 2.1, LAVENDER)
+    return finish(im, 32, 32)
+
+
+def glyph_scroll():
+    """Scrolling capture: tall frame with up/down scroll arrows."""
+    im, d = canvas(32, 32)
+    d.rounded_rectangle(s((8, 6, 24, 26)), radius=s(2.4), outline=LAVENDER, width=int(s(2.0)))
+    # Up chevron
+    rounded_line(d, [(12.5, 13.0), (16.0, 9.8), (19.5, 13.0)], 2.0, LAVENDER)
+    # Down chevron
+    rounded_line(d, [(12.5, 19.0), (16.0, 22.2), (19.5, 19.0)], 2.0, LAVENDER)
+    return finish(im, 32, 32)
+
+
+def glyph_record():
+    """Motion recording: outer ring + solid center record circle."""
+    im, d = canvas(32, 32)
+    d.ellipse(s((6.5, 6.5, 25.5, 25.5)), outline=LAVENDER, width=int(s(2.1)))
+    d.ellipse(s((11.5, 11.5, 20.5, 20.5)), fill=LAVENDER)
+    return finish(im, 32, 32)
+
+
+def glyph_shelf():
+    """Image Shelf: stacked visual tray of captured cards."""
+    im, d = canvas(32, 32)
+    d.rounded_rectangle(s((8.5, 6.5, 23.5, 14.5)), radius=s(2.0), outline=LAVENDER + (155,), width=int(s(1.8)))
+    d.rounded_rectangle(s((6.5, 12.5, 25.5, 20.5)), radius=s(2.0), fill=(0, 0, 0, 0))
+    d.rounded_rectangle(s((6.5, 12.5, 25.5, 20.5)), radius=s(2.0), outline=LAVENDER, width=int(s(2.0)))
+    rounded_line(d, [(7.5, 24.5), (24.5, 24.5)], 2.4, LAVENDER)
+    return finish(im, 32, 32)
+
+
+def glyph_more():
+    """More tools overflow: three balanced circular dots."""
+    im, d = canvas(32, 32)
+    for cx in (9.0, 16.0, 23.0):
+        d.ellipse(s((cx - 2.1, 13.9, cx + 2.1, 18.1)), fill=LAVENDER)
+    return finish(im, 32, 32)
+
+
+def eccentric_logo_badge(size=96):
+    """Distinct Eccentric app/tray logo: preserves Basic's Palatino Di/Sh camera mark and adds a crisp Blush/Grape spark badge."""
+    base_path = os.path.join(ASSETS, "logo.png")
+    if os.path.isfile(base_path):
+        base = Image.open(base_path).convert("RGBA").resize((size * 4, size * 4), Image.LANCZOS)
+    else:
+        base = camera_logo(size * 4, GRAPE, (255, 255, 255))
+    d = ImageDraw.Draw(base)
+    w = size * 4
+    # Top-right circular badge (Blush ring + deep Charcoal core + 4-point Lavender spark)
+    r = int(w * 0.21)
+    cx = int(w * 0.78)
+    cy = int(w * 0.22)
+    d.ellipse([cx - r - 6, cy - r - 6, cx + r + 6, cy + r + 6], fill=DARK_BG + (255,))
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=BLUSH + (255,))
+    sr = r * 0.62
+    ir = r * 0.22
+    spark = [
+        (cx, cy - sr), (cx + ir, cy - ir),
+        (cx + sr, cy), (cx + ir, cy + ir),
+        (cx, cy + sr), (cx - ir, cy + ir),
+        (cx - sr, cy), (cx - ir, cy - ir),
+    ]
+    d.polygon(spark, fill=DARK_BG + (255,))
+    return base.resize((size, size), Image.LANCZOS)
+
+
+ICO_SIZES = [16, 24, 32, 48, 256]
+
+
+def _zopfli_png_bytes(png_bytes):
+    import shutil
+    import subprocess
+    import tempfile
+    zopfli = shutil.which("zopflipng")
+    if not zopfli:
+        return png_bytes
+    fd1, p1 = tempfile.mkstemp(suffix=".png")
+    p2 = p1 + ".out.png"
+    try:
+        with os.fdopen(fd1, "wb") as f:
+            f.write(png_bytes)
+        subprocess.run(
+            [zopfli, "-y", "--filters=0me", p1, p2],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=True,
+        )
+        with open(p2, "rb") as f:
+            out = f.read()
+        return out if len(out) < len(png_bytes) else png_bytes
+    except Exception:
+        return png_bytes
+    finally:
+        for p in (p1, p2):
+            if os.path.exists(p):
+                try:
+                    os.unlink(p)
+                except OSError:
+                    pass
+
+
+def _iter_pixels(im):
+    fn = getattr(im, "get_flattened_data", None)
+    return fn() if fn is not None else im.getdata()
+
+
+def _encode_png8_trns(im_rgba):
+    import io
+    px = list(_iter_pixels(im_rgba))
+    uniq = sorted(set(px), key=lambda c: (c[3], c[0], c[1], c[2]))
+    if len(uniq) > 256:
+        return None
+    pal = []
+    trns = bytearray()
+    idx_map = {}
+    for i, (r, g, b, a) in enumerate(uniq):
+        idx_map[(r, g, b, a)] = i
+        pal.extend([r, g, b])
+        trns.append(a)
+    while len(pal) < 768:
+        pal.append(0)
+    p_im = Image.new("P", im_rgba.size)
+    p_im.putpalette(pal)
+    p_im.putdata([idx_map[c] for c in px])
+    buf = io.BytesIO()
+    p_im.save(buf, format="PNG", optimize=True, transparency=bytes(trns))
+    return buf.getvalue()
+
+
+def save_optimized_png(im, path, monochrome_rgb=None):
+    """Saves an RGBA image as the smallest lossless PNG (PNG8+tRNS for monochrome glyphs,
+    full lossless RGBA for multi-color logos) and applies zopflipng when available."""
+    import io
+    rgba = im.convert("RGBA")
+    if monochrome_rgb is not None:
+        r0, g0, b0 = monochrome_rgb
+        # Single-color toolbar glyphs are conceptually pure monochrome RGB with supersampled alpha;
+        # canonicalizing visible pixels removes Lanczos straight-RGB halo ringing and enables lossless PNG8+tRNS.
+        px = [(r0, g0, b0, a) if a > 0 else (0, 0, 0, 0) for (_, _, _, a) in _iter_pixels(rgba)]
+        rgba = Image.new("RGBA", rgba.size)
+        rgba.putdata(px)
+
+    buf = io.BytesIO()
+    rgba.save(buf, format="PNG", optimize=True)
+    best = _zopfli_png_bytes(buf.getvalue())
+
+    cand8 = _encode_png8_trns(rgba)
+    if cand8 is not None:
+        cand8 = _zopfli_png_bytes(cand8)
+        if len(cand8) < len(best):
+            best = cand8
+
+    with open(path, "wb") as f:
+        f.write(best)
+    return len(best)
+
+
+def _encode_ico_dib32(im_rgba):
+    """Encodes a 32-bit BGRA BMP/DIB ICO frame (BITMAPINFOHEADER + bottom-up XOR + 1bpp AND mask).
+    Required for <256px frames so .NET Framework 4.8 System.Drawing.Icon.ToBitmap()/BmpFrame()
+    never overreads PNG payloads."""
+    import struct
+    im = im_rgba.convert("RGBA")
+    w, h = im.size
+    hdr = struct.pack("<IIIHHIIIIII", 40, w, h * 2, 1, 32, 0, w * h * 4, 0, 0, 0, 0)
+    px = im.tobytes("raw", "BGRA")
+    row_bytes = w * 4
+    xor_rows = b"".join(px[y * row_bytes:(y + 1) * row_bytes] for y in range(h - 1, -1, -1))
+    and_stride = ((w + 31) // 32) * 4
+    and_mask = bytearray(and_stride * h)
+    for y in range(h):
+        src_y = h - 1 - y
+        for x in range(w):
+            if px[(src_y * w + x) * 4 + 3] == 0:
+                and_mask[y * and_stride + (x >> 3)] |= (0x80 >> (x & 7))
+    return hdr + xor_rows + bytes(and_mask)
+
+
+def _decode_ico_frame(raw):
+    """Decodes either a PNG or 32-bit BGRA DIB ICO payload back to an RGBA PIL Image."""
+    import io
+    import struct
+    if raw[:4] == b"\x89PNG":
+        return Image.open(io.BytesIO(raw)).convert("RGBA")
+    hdr_sz, w, h2, _, bpp = struct.unpack_from("<IIIHH", raw, 0)
+    h = abs(h2) // 2
+    if bpp != 32:
+        raise ValueError("Unsupported ICO DIB bpp: %d" % bpp)
+    xor_data = raw[hdr_sz:hdr_sz + w * h * 4]
+    row_bytes = w * 4
+    top_down = b"".join(xor_data[y * row_bytes:(y + 1) * row_bytes] for y in range(h - 1, -1, -1))
+    return Image.frombytes("RGBA", (w, h), top_down, "raw", "BGRA")
+
+
+def _encode_ico_256_png(im_rgba):
+    """Encodes the 256x256 Vista+/Win11 Shell PNG frame compactly via 1D GRAPE->WHITE + alpha
+    palette projection (imperceptible <=1/255 step) + zopflipng, keeping PNG8+tRNS if smaller."""
+    import io
+    rgba = im_rgba.convert("RGBA")
+    buf = io.BytesIO()
+    rgba.save(buf, format="PNG", optimize=True)
+    best = _zopfli_png_bytes(buf.getvalue())
+
+    gr, gg, gb = GRAPE
+    dr, dg, db = 255 - gr, 255 - gg, 255 - gb
+    den = float(dr * dr + dg * dg + db * db)
+    proj = []
+    for r, g, b, a in _iter_pixels(rgba):
+        if a == 0:
+            proj.append((0, 0, 0, 0))
+        elif a < 255:
+            aq = min(254, max(1, (a + 1) & ~1))
+            proj.append((gr, gg, gb, aq))
+        else:
+            t = ((r - gr) * dr + (g - gg) * dg + (b - gb) * db) / den
+            if t < 0.0:
+                t = 0.0
+            elif t > 1.0:
+                t = 1.0
+            tf = round(t * 127.0) / 127.0
+            proj.append((int(round(gr + dr * tf)), int(round(gg + dg * tf)), int(round(gb + db * tf)), 255))
+    im_proj = Image.new("RGBA", rgba.size)
+    im_proj.putdata(proj)
+    cand8 = _encode_png8_trns(im_proj)
+    if cand8 is not None:
+        cand8 = _zopfli_png_bytes(cand8)
+        if len(cand8) < len(best):
+            best = cand8
+    return best
+
+
+def save_optimized_ico(frames_by_size, path):
+    """Writes a .NET Framework 4.8 & Windows 10/11-safe ICO:
+    32-bit BGRA DIB for 16/24/32/48px frames + zopfli-compressed PNG for 256x256."""
+    import struct
+    ordered = sorted(frames_by_size.items(), key=lambda kv: kv[0])
+    encoded = []
+    for sz, payload in ordered:
+        im = payload if isinstance(payload, Image.Image) else _decode_ico_frame(payload)
+        if sz >= 256:
+            raw = _encode_ico_256_png(im)
+        else:
+            raw = _encode_ico_dib32(im)
+        encoded.append((sz, raw))
+
+    count = len(encoded)
+    header = struct.pack("<HHH", 0, 1, count)
+    offset = 6 + count * 16
+    entries = bytearray()
+    blobs = bytearray()
+    for sz, raw in encoded:
+        dim = 0 if sz >= 256 else sz
+        entries.extend(struct.pack("<BBBBHHII", dim, dim, 0, 0, 1, 32, len(raw), offset))
+        blobs.extend(raw)
+        offset += len(raw)
+
+    with open(path, "wb") as f:
+        f.write(header)
+        f.write(entries)
+        f.write(blobs)
+    return len(header) + len(entries) + len(blobs)
+
+
+def optimize_existing_assets():
+    """Re-optimizes checked-in assets/*.png, assets/eccentric/*.png, and assets/app.ico
+    in parallel without requiring Windows fonts to regenerate artwork."""
+    import struct
+    from concurrent.futures import ThreadPoolExecutor
+
+    targets = []
+    for fn in sorted(os.listdir(ASSETS)):
+        if fn.endswith(".png"):
+            mono = None if "logo" in fn else LAVENDER
+            targets.append((os.path.join(ASSETS, fn), mono))
+    ecc_dir = os.path.join(ASSETS, "eccentric")
+    if os.path.isdir(ecc_dir):
+        for fn in sorted(os.listdir(ecc_dir)):
+            if fn.endswith(".png"):
+                mono = None if "logo" in fn else LAVENDER
+                targets.append((os.path.join(ecc_dir, fn), mono))
+
+    def _opt_one(item):
+        path, mono = item
+        before = os.path.getsize(path)
+        im = Image.open(path).convert("RGBA")
+        after = save_optimized_png(im, path, monochrome_rgb=mono)
+        return (os.path.relpath(path, ASSETS), before, after)
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        results = list(ex.map(_opt_one, targets))
+
+    tot_before = sum(r[1] for r in results)
+    tot_after = sum(r[2] for r in results)
+    print("optimized %d PNGs: %d B -> %d B (-%d B)" % (len(results), tot_before, tot_after, tot_before - tot_after))
+
+    ico_path = os.path.join(ASSETS, "app.ico")
+    if os.path.isfile(ico_path):
+        ico_before = os.path.getsize(ico_path)
+        with open(ico_path, "rb") as f:
+            data = f.read()
+        _, _, cnt = struct.unpack_from("<HHH", data, 0)
+        keep = {}
+        for i in range(cnt):
+            w, h, _, _, _, _, sz, off = struct.unpack_from("<BBBBHHII", data, 6 + i * 16)
+            dim = w or 256
+            if dim in ICO_SIZES:
+                keep[dim] = _decode_ico_frame(data[off:off + sz])
+        ico_after = save_optimized_ico(keep, ico_path)
+        print("optimized app.ico (%d frames): %d B -> %d B (-%d B)" % (len(keep), ico_before, ico_after, ico_before - ico_after))
+
+
+def build_eccentric_assets():
+    ecc_dir = os.path.join(ASSETS, "eccentric")
+    os.makedirs(ecc_dir, exist_ok=True)
+    out = lambda name: os.path.join(ecc_dir, name)
+
+    save_optimized_png(eccentric_logo_badge(96), out("eccentric-logo.png"), monochrome_rgb=None)
+
+    ecc_glyphs = {
+        "tool-highlight": glyph_highlight(),
+        "tool-step": glyph_step(),
+        "tool-spotlight": glyph_spotlight(),
+        "tool-redact": glyph_redact(),
+        "tool-blur": glyph_blur(),
+        "tool-eraser": glyph_eraser(),
+        "tool-eyedropper": glyph_eyedropper(),
+        "action-pin": glyph_pin(),
+        "action-beautify": glyph_beautify(),
+        "action-ocr": glyph_ocr(),
+        "action-scroll": glyph_scroll(),
+        "action-record": glyph_record(),
+        "action-shelf": glyph_shelf(),
+        "action-more": glyph_more(),
+    }
+    for name, im in ecc_glyphs.items():
+        save_optimized_png(im, out(name + ".png"), monochrome_rgb=LAVENDER)
+    print("wrote", len(ecc_glyphs) + 1, "Eccentric assets to", os.path.normpath(ecc_dir))
+
+
 def main():
+    import sys
+    if "--optimize-existing" in sys.argv:
+        optimize_existing_assets()
+        return
+    eccentric_only = "--eccentric-only" in sys.argv
+    if eccentric_only:
+        build_eccentric_assets()
+        return
+
     os.makedirs(ASSETS, exist_ok=True)
     os.makedirs(DOC_IMAGES, exist_ok=True)
     out = lambda name: os.path.join(ASSETS, name)
     doc = lambda name: os.path.join(DOC_IMAGES, name)
 
-    camera_logo(96, GRAPE, (255, 255, 255)).save(out("logo.png"))   # small copy used inside the app
-    camera_logo(512, GRAPE, (255, 255, 255)).save(doc("logo.png"))
-    camera_logo(512, BLUSH, DARK_BG).save(doc("logo-dark.png"))
-    wordmark().save(doc("wordmark.png"))
-    sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+    save_optimized_png(camera_logo(96, GRAPE, (255, 255, 255)), out("logo.png"), monochrome_rgb=None)
+    save_optimized_png(camera_logo(512, GRAPE, (255, 255, 255)), doc("logo.png"), monochrome_rgb=None)
+    save_optimized_png(camera_logo(512, BLUSH, DARK_BG), doc("logo-dark.png"), monochrome_rgb=None)
+    save_optimized_png(wordmark(), doc("wordmark.png"), monochrome_rgb=None)
     icon = camera_logo(1024, GRAPE, (255, 255, 255))
-    icon.save(out("app.ico"), sizes=[(n, n) for n in sizes])
+    ico_frames = {n: icon.resize((n, n), Image.LANCZOS) for n in ICO_SIZES}
+    save_optimized_ico(ico_frames, out("app.ico"))
 
     glyphs = {
         "tool-rect": glyph_rect(), "tool-oval": glyph_oval(), "tool-line": glyph_line(), "tool-arrow": glyph_arrow(),
@@ -264,8 +756,9 @@ def main():
         "pen-1": glyph_pen(3), "pen-2": glyph_pen(6.5), "pen-3": glyph_pen(11), "action-saveas": glyph_folder(), "action-gear": glyph_gear(),
     }
     for name, im in glyphs.items():
-        im.save(out(name + ".png"))
+        save_optimized_png(im, out(name + ".png"), monochrome_rgb=LAVENDER)
     print("wrote", len(glyphs) + 2, "files to", os.path.normpath(ASSETS), "and 3 to", os.path.normpath(DOC_IMAGES))
+    build_eccentric_assets()
 
 
 if __name__ == "__main__":

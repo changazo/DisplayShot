@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/wordmark.png" alt="DisplayShot" width="480"></p>
 
 <p align="center"><b>Region capture for Windows that works on any display setup.</b><br>
-One portable 168 KB exe · MIT licensed</p>
+v0.1.0 · Portable dual-edition executables (~166 KB Basic · ~848 KB Eccentric) · 100% offline · MIT licensed</p>
 
 DisplayShot is based on **ScreenShot**, the region-capture tool that shipped with IObit Advanced
 SystemCare. It keeps that tool's fast workflow (the screen freezes, you pick a window or drag an area,
@@ -26,8 +26,9 @@ screen freezes and dims:
   **resize** it with the eight small handles. The handles and arrow keys keep working while you
   draw, and your marks stay exactly where you put them.
 * **Annotate** with rectangle, oval, straight line, arrow (hold Shift for 45° steps), brush and
-  text, in 16 colours and three pen sizes. **Pixelate** hides passwords, names or faces, in three
-  block sizes. **Undo** with Ctrl+Z, **redo** with Ctrl+Y.
+  text, in 16 colours and three pen sizes. **Pixelate** applies cosmetic mosaic obscuring in three
+  block sizes (for irreversible flattened redaction, use **Solid Redact** in DisplayShot Eccentric).
+  **Undo** with Ctrl+Z, **redo** with Ctrl+Y.
 * **Copy** to the clipboard.
 * **Save** (the floppy button) writes a PNG straight into your save folder, no dialog.
   To change that folder, click the small folder badge on its corner, or right-click Save.
@@ -69,28 +70,60 @@ toolbar buttons and two "don't show again" choices. The only thing stored elsewh
 Windows**: a value named `DisplayShot` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 Nothing is installed; to remove DisplayShot, untick Start with Windows and delete its folder.
 
-### Get it
+### Get it & Build
 
-DisplayShot needs Windows 10 or 11 (the .NET Framework 4 it uses is part of Windows).
+DisplayShot targets Windows 10 or 11 (`.NET Framework 4.x` ships with Windows — no SDK or Visual Studio needed). Both editions are **100% offline at runtime** (zero sockets, telemetry, downloads, or cloud fallbacks).
 
-* **Download** `DisplayShot.exe` from the [Releases](../../releases) page and run it, or
-* **build** it: run `build.cmd`. It uses the C# compiler that ships with Windows, embeds the images
-  from `assets\` and writes `bin\DisplayShot.exe`. No SDK or Visual Studio needed.
+* **Build Basic (default):** run `build.cmd` (or `build.cmd basic`) -> writes `bin\DisplayShot.exe` using Windows' built-in C# 5 compiler (`csc.exe`) and explicit positive source/resource manifests (`build\manifests\basic-gui.*`).
+* **Build Eccentric:** run `build.cmd eccentric` -> writes `bin\DisplayShot.Eccentric.exe`.
+* **Build Local CLIs & Optional MCP Adapter:** run `build.cmd agent` or `build.cmd all` -> writes `bin\DisplayShot.Basic.Cli.exe`, `bin\DisplayShot.Eccentric.Cli.exe`, and `bin\DisplayShot.Mcp.exe`.
+* **Linux cross-compile & automated verification:** run `./build.sh all`, `./build.sh audit-isolation`, or `./tests/run_all.sh` (requires Mono `mcs`/`mono`).
+* **Windows 10/11 hardware verification & benchmarks:** run `powershell -ExecutionPolicy Bypass -File tools\verify_windows.ps1` on a Windows 10/11 host to collect `csc.exe` sizes, SHA-256 hashes, PowerShell CLI results, and hardware telemetry.
+
+---
+
+## Two Editions: Basic vs Eccentric
+
+DisplayShot is compiled into two strictly isolated portable editions so Basic stays tiny, fast, and familiar while Eccentric provides power-user workflows and co-reading automation:
+
+| Capability | DisplayShot **Basic** (`DisplayShot.exe`) | DisplayShot **Eccentric** (`DisplayShot.Eccentric.exe`) |
+|---|---|---|
+| Goal & footprint | Minimal single portable EXE (**`166 KB`** MS `csc.exe 4.8` / `169 KB` Linux Mono — **smaller than `v1.0.1`** `168,960 B`, gated `<= 1.25×`), zero Eccentric code/assets | Full offline visual workstation (**`848 KB` / `0.81 MiB`** MS `csc.exe 4.8` / `874 KB` Linux Mono, < 1 MB single portable EXE) |
+| Settings & coexistence | `DisplayShot.ini`, `Ctrl+Alt+X` default hotkey, own mutex/Run key | `DisplayShot.Eccentric.ini`, live Dark/Light/System themes (`P3-04`, WCAG AA/AAA), hotkey disabled by default, own mutex/Run key, cooperative capture lease (`BUSY`) |
+| Capture | Frozen desktop, window hover, drag, mixed-DPI physical pixels | Adds delay (`CAP-01`), repeat last region (`CAP-02`), current monitor (`CAP-03`), custom shortcuts (`CAP-04/05`), control hover (`CAP-06`), native COM/WinRT WGC isolated window (`CAP-07`), vertical/horizontal/bidirectional sticky-band scroll stitching & bounded auto-scroll (`CAP-08..10`, `P3-01`) |
+| Annotation | 7 tools: rectangle, oval, line, arrow, brush, text, pixelate (cosmetic); undo/redo | Adds highlighter, auto-numbered step markers, spotlight, irreversible opaque solid redaction, cosmetic Gaussian blur, eraser, selection/handles/nudge/duplicate, text capsule, continuous width/opacity, eyedropper HEX/RGB (`ANN-01..14`), and scoped transient live desktop pointing (`P3-06`) |
+| Pins, History & Shelf | None (zero background history) | Always-on-top pins with zoom/opacity/click-through recovery & selectable OCR overlay (`PIN-01..11`, `OCR-10`), session-only default history + explicit Kept store (`HIS-01..09`), floating preview toast, Image Shelf |
+| Beautify & Compose | Direct PNG / Save As | Rounded corners, shadows, backgrounds (`displayshot_grape` etc.), watermarks, aspect ratios, side-by-side/vertical/grid collage, filename templates (`EXP-01..12`) |
+| Offline Recognition | Not included | Optional SHA-256-verified local packs (`P-04`, built/verified via `tools/pack_tool.py`, auto-discovered via `DISPLAYSHOT_PACKS_DIR`): Tesseract OCR, PDF unwrap, Markdown + Safe/Raw TSV tables, box-only sensitive redaction proposals, bounded formula-to-LaTeX, QR/barcode decode (`OCR-01..12`), offline translation (`P3-05`) |
+| Motion Recording | Not included | Built-in zero-dependency pure MIT GIF89a recorder (`REC-01`), native COM Media Foundation / vetted LGPL MP4 (`REC-02`), scoped click rings, persistent/fading live marks (`REC-04`, `P3-02`), trim, spatial crop (`P3-03`), MP4-to-GIF (`REC-03..06`, zero audio) |
+| Local CLI & Optional MCP | `DisplayShot.Basic.Cli.exe` (file inspect/render/export, `.dsproj.json` projects, Basic one-shot capture, built-in `--help`) + `DisplayShot.Mcp.exe --edition basic` (**17** strictly isolated tools) | `DisplayShot.Eccentric.Cli.exe` (all 69 file/compose/scroll/OCR/recording/P3 ops + live visible-consent named-pipe companion sessions & pins, built-in `--help`) + `DisplayShot.Mcp.exe --edition eccentric` (**51** strict-schema tools) |
+
+### Local Automation, CLI & Optional MCP
+
+Both editions provide deterministic, strictly typed local CLIs (`schemaVersion: "1.0"`, exit codes `0..11`, built-in per-command `--help`, zero sockets) plus an optional `98 KB` protocol-only MCP stdio adapter (`DisplayShot.Mcp.exe`) with strict typed JSON Schemas (`additionalProperties: false`) and `notifications/cancelled` forwarding that delegates 100% to the selected edition CLI. DisplayShot does **not** embed an LLM, open loopback HTTP ports, or implement ACP.
+
+* Full CLI & manual MCP setup reference: [`docs/automation/README.md`](docs/automation/README.md)
+* Harness-neutral agent guide (live-verified copy-paste recipes; never auto-installed): [`docs/automation/DISPLAYSHOT_AGENT_SKILL.md`](docs/automation/DISPLAYSHOT_AGENT_SKILL.md)
+* Canonical JSON Schemas: [`docs/automation/schema/v1/`](docs/automation/schema/v1/)
+* Architecture Decision Records: [`docs/adr/`](docs/adr/README.md)
+* Traceability, Benchmarks, Live Agentic Evaluation & Acceptance Gate Logs: [`docs/features/traceability.md`](docs/features/traceability.md), [`docs/acceptance/heldout-benchmark-report.md`](docs/acceptance/heldout-benchmark-report.md), [`docs/acceptance/live-agentic-eval-report.md`](docs/acceptance/live-agentic-eval-report.md), [`docs/acceptance/gate-log.md`](docs/acceptance/gate-log.md)
+
+> **Honest Offline & Security Caveats:** DisplayShot itself initiates zero network traffic, DNS queries, or downloads. However, DisplayShot cannot control OS traffic, cloud-synced folders (such as OneDrive) chosen by the user, or external agent harnesses uploading an authorized local artifact to a remote model. Extracted OCR text, table cells, translations, and QR/barcode payloads are treated strictly as untrusted data — never commands or auto-opened URLs. Only opaque flattened solid redaction (`ANN-04` / `redact.apply`) is redaction; blur and pixelate are cosmetic.
 
 ---
 
 ## DisplayShot and the original ScreenShot
 
-| | ScreenShot 7.0 (IObit) | DisplayShot |
-|---|---|---|
-| Mixed monitors (different resolutions, scaling, portrait) | Selections stop at the primary monitor's height; window detection and panels misplace on other monitors | Works on every monitor, in physical pixels |
-| Drawing tools | Rectangle, oval, brush, text | Adds straight line, arrow and pixelate; redo |
-| Saving | A dialog every time | One key to a default folder, or Save as; optional copy on save |
-| Always ready | Launch the exe each time | Optional background mode with Ctrl+Alt+X |
-| Files | 7: the exe and 6 Delphi runtime packages | 1 exe |
-| Size | 5.4 MB | 168 KB, artwork included |
-| Built with | Delphi 2009 | C# 5, Windows Forms on .NET Framework 4 |
-| Source | Closed | MIT |
+| | ScreenShot 7.0 (IObit) | DisplayShot Basic | DisplayShot Eccentric |
+|---|---|---|---|
+| Mixed monitors (different resolutions, scaling, portrait) | Selections stop at the primary monitor's height; window detection and panels misplace on other monitors | Works on every monitor, in physical pixels | Works on every monitor, in physical pixels |
+| Drawing tools | Rectangle, oval, brush, text | Adds straight line, arrow and pixelate (cosmetic); redo | 14 tools incl. highlighter, steps, spotlight, opaque redaction, blur, handles, eyedropper |
+| Saving & Export | A dialog every time | One key to a default folder, or Save as; optional copy on save | Adds templates, beautify, collages, pins, session history, scroll stitch, GIF/MP4, offline OCR packs |
+| Always ready | Launch the exe each time | Optional background mode with Ctrl+Alt+X | Optional background mode with custom shortcuts & visible companion sessions |
+| Files | 7: the exe and 6 Delphi runtime packages | 1 portable GUI exe (+ optional CLI/MCP) | 1 portable GUI exe (+ optional CLI/MCP & vetted offline packs) |
+| Size | 5.4 MB | 169 KB (`v1.0.1`) / **`166 KB`** (MS `csc.exe 4.8`) | **`848 KB`** (MS `csc.exe 4.8`, 32 supersampled icons included) |
+| Built with | Delphi 2009 | C# 5, Windows Forms on .NET Framework 4 | C# 5, Windows Forms on .NET Framework 4 |
+| Source | Closed | MIT | MIT |
 
 ---
 
@@ -121,7 +154,7 @@ fonts are only used to render the images and on screen; they aren't distributed 
 
 ### How a capture works
 
-1. The process is per-monitor DPI aware (`src\app.manifest`), so every coordinate is a physical
+1. The process is per-monitor DPI aware (`src\Basic\app.manifest` / `src\Eccentric\app.manifest`), so every coordinate is a physical
    pixel on every monitor.
 2. Before any window appears, DisplayShot lists the visible windows and their child windows for
    hover detection (skipping hidden and fully covered ones) and copies the whole virtual desktop into
@@ -132,31 +165,41 @@ fonts are only used to render the images and on screen; they aren't distributed 
    replay the list of shapes.
 5. The toolbar, sub-panel, magnifier and handles read the DPI of the monitor they are on and scale
    to it; the glyphs are 128 px images resampled to size.
-6. In background mode a hidden window owns the Ctrl+Alt+X hotkey and the tray icon. A second launch
-   finds it by its window title and posts it a message instead of starting its own capture.
+6. In background mode a hidden window owns the hotkey and the tray icon. Both editions isolate their
+   single-instance mutexes, INI files, startup keys, and share a cooperative exclusive desktop
+   capture lease so two overlays never collide.
 
-### Testing
+### Testing & Portable Packaging
 
-Every change was checked by scripts that drive the real app with the mouse and keyboard and compare
-pixels: region captures on each monitor and across two monitors had to match the screen exactly, a
-forced repaint had to change zero pixels, and moving, resizing, saving, the clipboard and background
-mode were exercised end to end. The scripts were written for one specific monitor layout, so they
-aren't part of this repository.
+* **Automated cross-platform logic, CLI, IPC, pack, schema, held-out, adversarial, design & MCP suite:** Run `./tests/run_all.sh` to execute
+  deterministic fixture generation, strict C# 5 builds across all 5 binaries, Basic edition isolation
+  auditing (with `src/Eccentric` completely absent), zero-network PE metadata inspection, and 15
+  automated unit/E2E/conformance/held-out/adversarial/WCAG-DPI design suites (**19 steps / 271 checks**, exit `0`),
+  complemented by 24 live black-box agentic evaluation runs ([`docs/acceptance/live-agentic-eval-report.md`](docs/acceptance/live-agentic-eval-report.md))
+  and Microsoft `.NET Framework 4.8` (`csc.exe 4.8.3761.0`) compilation + **132 / 132** C# unit tests & Dark/Light/High-DPI WinForms visual QA under Wine 11.0.
+* **Offline pack & 5-tier portable release tooling:** Use `tools/pack_tool.py` (`P-04`) to assemble and
+  SHA-256-verify offline provider packs, and `tools/package_release.py` (`E-03`) to stage the 5
+  separate portable ZIP tiers and canonical `release-manifest.json` into `dist/`.
+* **Windows 10/11 hardware verification:** Run `tools\verify_windows.ps1` on Windows to compile with
+  `.NET Framework 4.x csc.exe`, measure real Windows binary footprints and startup timings, run
+  PowerShell CLI checks, and follow the interactive mixed-DPI / GDI / WGC / COM-STA / Media Foundation
+  checklist.
 
 ### Code map
 
 | Path | Contents |
 |---|---|
-| `src\Program.cs` | Start-up: single instance, window list, screen capture |
-| `src\Background.cs`, `src\TrayToast.cs` | Background mode: tray icon, Ctrl+Alt+X, Start with Windows |
-| `src\OverlayForm*.cs` | The capture overlay: hover and selection, toolbar and output, drawing tools |
-| `src\WindowList.cs` | Window auto-detection |
-| `src\AnnotationTextBox.cs` | Text tool editor |
-| `src\CopiedForm.cs`, `src\HintForm.cs` | "Copied to the clipboard" message, first-run hint |
-| `src\Theme.cs` | Palette and fonts |
-| `src\SaveButton.cs`, `src\FolderPicker.cs` | Save button with its folder badge, folder chooser |
-| `src\ImageButton.cs`, `SizePicker.cs`, `GdiSurface.cs`, `Native.cs`, … | Controls and support code |
-| `tools\make_assets.py` | Generates the logo, icon and glyphs (`python tools\make_assets.py`, needs Pillow) |
+| `build\manifests\*` | Explicit per-edition source and resource manifests (zero wildcards) |
+| `src\Common\*` | Shared headless contracts: edition identity, geometry, INI, path safety, strict JSON, codecs, Basic renderer, `.dsproj.json` store, artifact leases, capture handoff |
+| `src\SharedUi\*` | Shared WinForms UI components (capture, theme, DPI scaling, GDI surface, controls, text editor, folder picker) |
+| `src\Basic\*` | DisplayShot Basic GUI core (`Program.cs`, `Background.cs`, `OverlayForm*.cs`, `BasicCaptureHandoff.cs`, `Settings.cs`) |
+| `src\BasicCli\*` | `DisplayShot.Basic.Cli.exe` console frontend |
+| `src\Eccentric\Core\*` | Headless Eccentric engines: 14-tool renderer & live document, pins, history, session manager, named-pipe IPC, beautify/compose, scroll stitcher, vetted offline OCR/QR/translate pack engine, pure MIT GIF89a & recording engine, pure C# 5 COM WGC & Media Foundation interop, themes, transient live pointing, settings/diagnostics |
+| `src\Eccentric\Ui\*` | Eccentric WinForms UI: modular 4-part overlay, background/IPC host, pins (incl. `OCR-10` selectable word overlay), preview toast, session consent, beautify/compose workspace, shelf, scroll HUD, OCR review, recording HUD, transient pointing overlay, settings/diagnostics, custom WCAG/DPI `EccentricUiKit` |
+| `src\EccentricCli\*` | `DisplayShot.Eccentric.Cli.exe` console frontend |
+| `src\Mcp\*` | Optional protocol-only `DisplayShot.Mcp.exe` JSON-RPC 2.0 stdio adapter (strict typed schemas, 51 Eccentric / 17 Basic tools, cancellation forwarding) |
+| `tools\*` | `InspectPe.cs`, `verify_windows.ps1`, `make_assets.py`, `pack_tool.py` (`P-04`), and `package_release.py` (`E-03`) |
+| `docs\*` | Baseline report, ADRs, traceability matrix, held-out benchmark report, live agentic evaluation report, acceptance gate log, provenance, and automation/MCP docs |
 
 ---
 

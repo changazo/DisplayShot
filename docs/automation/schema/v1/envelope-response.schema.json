@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://displayshot.local/schema/v1/envelope-response.schema.json",
+  "title": "DisplayShot Automation Response Envelope v1",
+  "description": "Canonical v1 automation response envelope. Requests are strict; response clients tolerate additive fields (Section 5.5).",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schemaVersion",
+    "requestId",
+    "edition",
+    "appVersion",
+    "protocolVersion",
+    "ok",
+    "status",
+    "code",
+    "message",
+    "warnings",
+    "data",
+    "artifacts"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0",
+      "description": "Envelope schema major.minor version."
+    },
+    "requestId": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Echoed requestId from request envelope, or null if request could not be parsed."
+    },
+    "edition": {
+      "type": "string",
+      "enum": ["basic", "eccentric"],
+      "description": "Actual executing DisplayShot edition."
+    },
+    "appVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Application release version string."
+    },
+    "protocolVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "description": "Negotiated automation protocol major.minor version."
+    },
+    "ok": {
+      "type": "boolean",
+      "description": "True when status is completed, accepted, or pending; false when status is error."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["completed", "accepted", "pending", "error"],
+      "description": "Execution outcome status. accepted/pending are distinct from completed."
+    },
+    "code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Z][A-Z0-9_]*$",
+      "description": "Canonical machine result code corresponding to the process exit code."
+    },
+    "subcode": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Z][A-Z0-9_]*$",
+      "description": "Optional stable v1 machine subcode (e.g. SOURCE_CHANGED, TOPOLOGY_CHANGED, TIMEOUT)."
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 2048,
+      "description": "Concise human-readable status or actionable error description."
+    },
+    "warnings": {
+      "type": "array",
+      "description": "Non-fatal typed or textual warnings emitted during command execution.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "string",
+            "maxLength": 1024
+          },
+          {
+            "type": "object",
+            "required": ["code", "message"],
+            "additionalProperties": true,
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 1024
+              },
+              "detail": {
+                "type": ["object", "string", "null"]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "data": {
+      "type": ["object", "null"],
+      "description": "Command-specific structured result payload, or null on error."
+    },
+    "artifacts": {
+      "type": "array",
+      "description": "Authorized artifact receipts produced or referenced by this command.",
+      "items": {
+        "$ref": "artifact-receipt.schema.json"
+      }
+    }
+  }
+}

@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://displayshot.local/schema/v1/artifact-receipt.schema.json",
+  "title": "DisplayShot Artifact Receipt v1",
+  "description": "Metadata and ownership receipt for an authorized local DisplayShot artifact (Section 5.6).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "artifactId",
+    "kind",
+    "mimeType",
+    "path",
+    "widthPx",
+    "heightPx",
+    "bytes",
+    "sha256",
+    "documentRevision",
+    "transform",
+    "ownership",
+    "expiresAtUtc",
+    "disclosureMode",
+    "redacted"
+  ],
+  "properties": {
+    "artifactId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "image",
+        "thumbnail",
+        "project_manifest",
+        "ocr_text",
+        "ocr_table_md",
+        "ocr_table_tsv",
+        "ocr_formula_tex",
+        "barcode_data",
+        "ocr_translation",
+        "gif",
+        "mp4",
+        "recording_gif",
+        "recording_mp4",
+        "diagnostics",
+        "settings_export"
+      ]
+    },
+    "mimeType": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 128
+    },
+    "path": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "widthPx": {
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
+    "heightPx": {
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9A-Fa-f]{64}$"
+    },
+    "documentRevision": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "transform": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sourceWidthPx", "sourceHeightPx", "outputWidthPx", "outputHeightPx"],
+          "properties": {
+            "sourceWidthPx": { "type": "integer", "minimum": 1 },
+            "sourceHeightPx": { "type": "integer", "minimum": 1 },
+            "outputWidthPx": { "type": "integer", "minimum": 1 },
+            "outputHeightPx": { "type": "integer", "minimum": 1 },
+            "scaleX": { "type": "number", "exclusiveMinimum": 0 },
+            "scaleY": { "type": "number", "exclusiveMinimum": 0 },
+            "offsetX": { "type": "integer" },
+            "offsetY": { "type": "integer" },
+            "cropRect": {
+              "type": ["object", "null"],
+              "additionalProperties": false,
+              "required": ["x", "y", "width", "height"],
+              "properties": {
+                "x": { "type": "integer" },
+                "y": { "type": "integer" },
+                "width": { "type": "integer", "minimum": 1 },
+                "height": { "type": "integer", "minimum": 1 }
+              }
+            },
+            "paddingPx": {
+              "type": ["object", "null"],
+              "additionalProperties": false,
+              "required": ["top", "right", "bottom", "left"],
+              "properties": {
+                "top": { "type": "integer", "minimum": 0 },
+                "right": { "type": "integer", "minimum": 0 },
+                "bottom": { "type": "integer", "minimum": 0 },
+                "left": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ownership": {
+      "type": "string",
+      "enum": ["lease", "user_export", "project"]
+    },
+    "expiresAtUtc": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "disclosureMode": {
+      "type": "string",
+      "enum": ["metadata_ref", "redacted_derivative", "explicit_content"]
+    },
+    "redacted": {
+      "type": "boolean"
+    }
+  }
+}

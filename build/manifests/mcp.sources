@@ -1,0 +1,7 @@
+src/Common/AutomationContracts.cs
+src/Common/EditionIdentity.cs
+src/Common/Geometry.cs
+src/Common/PathSafety.cs
+src/Common/StrictJson.cs
+src/Mcp/AssemblyInfo.cs
+src/Mcp/McpProgram.cs

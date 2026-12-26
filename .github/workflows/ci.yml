@@ -1,0 +1,63 @@
+name: DisplayShot Dual-Edition Verification CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  linux-mono-verification:
+    name: Linux Mono Cross-Build, Isolation, PE & 230+ Automated Checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Mono, Pillow, Offline OCR/Barcode/FFmpeg Worker Packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mono-mcs mono-runtime libgdiplus python3-pil python3-jsonschema tesseract-ocr tesseract-ocr-eng zbar-tools ffmpeg
+
+      - name: Run Master Verification Suite (tests/run_all.sh)
+        run: |
+          chmod +x build.sh tests/run_all.sh
+          ./tests/run_all.sh
+
+      - name: Stage & Verify 5-Tier Portable Bundles (Linux Cross-Build Staging)
+        run: |
+          python3 tools/package_release.py --out dist
+          python3 tools/package_release.py --verify --out dist
+
+  windows-net4x-hardware-build:
+    name: Windows .NET 4.x Native csc.exe Build & CLI Verification
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compile Basic Edition Isolated & All 5 Targets via Native csc.exe
+        shell: cmd
+        run: |
+          build.cmd basic
+          build.cmd all
+
+      - name: Run Windows Automated Verification Harness (tools/verify_windows.ps1)
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File tools/verify_windows.ps1
+
+      - name: Stage & Verify 5-Tier Windows Portable Packages
+        shell: pwsh
+        run: |
+          python tools/package_release.py --out dist
+          python tools/package_release.py --verify --out dist
+
+      - name: Upload Release Staging Manifest Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-manifest
+          path: dist/release-manifest.json

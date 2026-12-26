@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://displayshot.local/schema/v1/compose-spec.schema.json",
+  "title": "DisplayShot Beautify and Composition Specification v1",
+  "description": "Declarative beautification and multi-panel collage specification covering EXP-01 through EXP-12 (Section 3.7).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "layout"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "layout": {
+      "type": "string",
+      "enum": ["single", "horizontal", "vertical", "grid"]
+    },
+    "columns": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16,
+      "default": 2
+    },
+    "gapPx": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 512,
+      "default": 16
+    },
+    "alignment": {
+      "type": "string",
+      "enum": ["start", "center", "end", "stretch"],
+      "default": "center"
+    },
+    "roundedCornersPx": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 256,
+      "default": 0
+    },
+    "padding": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 512
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["top", "right", "bottom", "left"],
+          "properties": {
+            "top": { "type": "integer", "minimum": 0, "maximum": 512 },
+            "right": { "type": "integer", "minimum": 0, "maximum": 512 },
+            "bottom": { "type": "integer", "minimum": 0, "maximum": 512 },
+            "left": { "type": "integer", "minimum": 0, "maximum": 512 }
+          }
+        }
+      ],
+      "default": 0
+    },
+    "shadow": {
+      "oneOf": [
+        { "type": "boolean" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "blurPx": { "type": "integer", "minimum": 0, "maximum": 128 },
+            "offsetX": { "type": "integer", "minimum": -128, "maximum": 128 },
+            "offsetY": { "type": "integer", "minimum": -128, "maximum": 128 },
+            "color": { "$ref": "#/$defs/srgbColor" },
+            "opacity": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+          }
+        }
+      ],
+      "default": false
+    },
+    "background": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode"],
+          "properties": {
+            "mode": { "const": "transparent" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "color"],
+          "properties": {
+            "mode": { "const": "solid" },
+            "color": { "$ref": "#/$defs/srgbColor" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "colors"],
+          "properties": {
+            "mode": { "const": "gradient" },
+            "colors": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 8,
+              "items": { "$ref": "#/$defs/srgbColor" }
+            },
+            "angleDeg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360,
+              "default": 135
+            }
+          }
+        }
+      ]
+    },
+    "watermark": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode"],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": ["none", "text", "badge", "tiled"]
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "position": {
+              "type": "string",
+              "enum": ["top_left", "top_right", "bottom_left", "bottom_right", "center", "tiled"]
+            },
+            "fontFamily": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "fontSizePx": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 256
+            },
+            "color": { "$ref": "#/$defs/srgbColor" },
+            "background": {
+              "oneOf": [
+                { "$ref": "#/$defs/srgbColor" },
+                { "type": "null" }
+              ]
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 1.0
+            }
+          }
+        }
+      ],
+      "default": null
+    },
+    "aspectRatio": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "string",
+          "pattern": "^(auto|original|[1-9][0-9]*:[1-9][0-9]*)$"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "height"],
+          "properties": {
+            "width": { "type": "integer", "minimum": 1 },
+            "height": { "type": "integer", "minimum": 1 }
+          }
+        }
+      ],
+      "default": "auto"
+    },
+    "labels": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "items": {
+              "type": "array",
+              "items": { "type": "string", "maxLength": 256 }
+            },
+            "position": {
+              "type": "string",
+              "enum": ["top", "bottom", "overlay_top_left", "overlay_bottom_left"]
+            },
+            "fontSizePx": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 128
+            },
+            "color": { "$ref": "#/$defs/srgbColor" },
+            "background": {
+              "oneOf": [
+                { "$ref": "#/$defs/srgbColor" },
+                { "type": "null" }
+              ]
+            }
+          }
+        }
+      ],
+      "default": null
+    },
+    "scale": {
+      "type": "number",
+      "exclusiveMinimum": 0.0,
+      "maximum": 4.0,
+      "default": 1.0
+    },
+    "jpegQuality": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "default": 90
+    },
+    "outputFormat": {
+      "type": "string",
+      "enum": ["png", "jpg", "jpeg", "bmp", "gif", "tiff"],
+      "default": "png"
+    },
+    "filenameTemplate": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    }
+  },
+  "$defs": {
+    "srgbColor": {
+      "type": "string",
+      "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+    }
+  }
+}
