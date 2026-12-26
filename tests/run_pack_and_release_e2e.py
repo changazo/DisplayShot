@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Phase 6 E2E Tests: Offline Pack Tool (P-04) & 5-Tier Release Packager (E-03).
+Phase 6 E2E Tests: Offline Pack Tool (P-04) & 6-Tier Release Packager (E-03, 3 Products).
 """
 
 import json
@@ -120,7 +120,7 @@ def main():
         ])
         check("PK-05 pack_tool.py build refuses pack without LICENSE/NOTICE file", rc_nl != 0 and doc_nl and doc_nl.get("ok") is False, raw_nl)
 
-        # 6. Rebuild clean pack, then run package_release.py staging all 5 portable tiers + optional pack inventory
+        # 6. Rebuild clean pack, then run package_release.py staging all 6 portable tiers (3 products) + optional pack inventory
         run_py(PACK_TOOL, [
             "build", "--pack-dir", pdir, "--pack-id", "local-translate-test",
             "--capability", "translate", "--engine", "offline-dict", "--version", "1.0.0",
@@ -133,17 +133,25 @@ def main():
         manifest = json.load(open(manifest_file, "r", encoding="utf-8")) if os.path.isfile(manifest_file) else {}
         expected_ver = open(os.path.join(ROOT, "VERSION"), "r", encoding="utf-8").read().strip()
         expected_quad = expected_ver + ".0" if len(expected_ver.split(".")) == 3 else expected_ver
+        classic_bin = manifest.get("binaries", {}).get("DisplayShot.Classic.exe", {})
+        nextgen_bins = {k: v for k, v in manifest.get("binaries", {}).items() if k != "DisplayShot.Classic.exe"}
         check(
-            "REL-01 package_release.py builds 5 portable ZIP tiers + release-manifest.json with live capabilities, v%s & pack inventory" % expected_ver,
+            "REL-01 package_release.py builds 6 portable ZIP tiers (Classic v1.0.1 + Basic/Eccentric v%s) + release-manifest.json" % expected_ver,
             rc_pkg == 0
             and doc_pkg
             and doc_pkg.get("ok") is True
+            and doc_pkg.get("classicVersion") == "1.0.1"
             and doc_pkg.get("appVersion") == expected_ver
-            and doc_pkg.get("tierCount") == 5
+            and doc_pkg.get("tierCount") == 6
+            and manifest.get("classicVersion") == "1.0.1"
             and manifest.get("appVersion") == expected_ver
-            and len(manifest.get("tiers", [])) == 5
-            and len(manifest.get("binaries", {})) == 5
-            and all(b.get("assemblyVersion") == expected_quad and b.get("informationalVersion") == expected_ver for b in manifest.get("binaries", {}).values())
+            and len(manifest.get("tiers", [])) == 6
+            and len(manifest.get("binaries", {})) == 6
+            and classic_bin.get("assemblyVersion") == "1.0.1.0"
+            and classic_bin.get("informationalVersion") == "1.0.1"
+            and classic_bin.get("bytes", 999999) <= 168960
+            and len(nextgen_bins) == 5
+            and all(b.get("assemblyVersion") == expected_quad and b.get("informationalVersion") == expected_ver for b in nextgen_bins.values())
             and manifest.get("capabilityManifests", {}).get("basic", {}).get("edition") == "basic"
             and manifest.get("capabilityManifests", {}).get("basic", {}).get("buildIdentity", {}).get("appVersion") == expected_ver
             and manifest.get("capabilityManifests", {}).get("eccentric", {}).get("edition") == "eccentric"
@@ -152,16 +160,18 @@ def main():
             raw_pkg,
         )
 
-        # 7. Verify staged dist/ directory (Basic isolation, size <= 211,200 B, honest Linux cross-build flag)
+        # 7. Verify staged dist/ directory (Classic & Basic isolation, size gates, honest Linux cross-build flag)
         rc_v, doc_v, raw_v = run_py(PKG_TOOL, ["--verify", "--out", dist_dir])
         be = manifest.get("buildEnvironment", {})
         check(
-            "REL-02 package_release.py --verify validates all 5 tiers, Basic isolation, size gate, and honest Linux cross-build metadata",
+            "REL-02 package_release.py --verify validates all 6 tiers, Classic/Basic isolation, size gates, and honest Linux cross-build metadata",
             rc_v == 0
             and doc_v
             and doc_v.get("ok") is True
+            and doc_v.get("verifiedTiers") == 6
             and be.get("buildKind") == "linux_mono_cross_build"
             and be.get("windowsHardwareVerified") is False
+            and classic_bin.get("bytes", 999999) <= 168960
             and manifest.get("binaries", {}).get("DisplayShot.exe", {}).get("bytes", 999999) <= 211200,
             raw_v,
         )
@@ -173,8 +183,19 @@ def main():
         rc_vt, doc_vt, raw_vt = run_py(PKG_TOOL, ["--verify", "--out", dist_dir])
         check("REL-03 package_release.py --verify rejects tampered tier archive", rc_vt != 0 and doc_vt and doc_vt.get("ok") is False, raw_vt)
 
-        # 9. Cross-check all 5 AssemblyInfo.cs and both Win32 app.manifest files match canonical VERSION
+        # 9. Cross-check Classic v1.0.1 and all 5 v0.1.0 AssemblyInfo.cs + all 3 Win32 app.manifest files
         ver_mismatches = []
+        classic_ai = open(os.path.join(ROOT, "src/Classic/AssemblyInfo.cs"), "r", encoding="utf-8").read()
+        if 'AssemblyVersion("1.0.1.0")' not in classic_ai:
+            ver_mismatches.append("src/Classic/AssemblyInfo.cs:AssemblyVersion")
+        if 'AssemblyFileVersion("1.0.1.0")' not in classic_ai:
+            ver_mismatches.append("src/Classic/AssemblyInfo.cs:AssemblyFileVersion")
+        if 'AssemblyInformationalVersion("1.0.1")' not in classic_ai:
+            ver_mismatches.append("src/Classic/AssemblyInfo.cs:AssemblyInformationalVersion")
+        classic_mf = open(os.path.join(ROOT, "src/Classic/app.manifest"), "r", encoding="utf-8").read()
+        if 'version="1.0.1.0"' not in classic_mf:
+            ver_mismatches.append("src/Classic/app.manifest")
+
         for rel in (
             "src/Basic/AssemblyInfo.cs",
             "src/BasicCli/AssemblyInfo.cs",
@@ -193,7 +214,7 @@ def main():
             txt = open(os.path.join(ROOT, rel), "r", encoding="utf-8").read()
             if ('version="%s"' % expected_quad) not in txt:
                 ver_mismatches.append(rel)
-        check("REL-04 canonical VERSION (%s) matches all 5 AssemblyInfo.cs & both Win32 app.manifest files" % expected_ver, len(ver_mismatches) == 0, ver_mismatches)
+        check("REL-04 Classic v1.0.1 + canonical VERSION (%s) match all 6 AssemblyInfo.cs & all 3 Win32 app.manifest files" % expected_ver, len(ver_mismatches) == 0, ver_mismatches)
 
     print("Pack & Release Summary: %d passed, %d failed" % (passed, failed))
     sys.exit(0 if failed == 0 else 1)

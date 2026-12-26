@@ -7,15 +7,25 @@ cd "$ROOT_DIR"
 echo "=== 1. Regenerating Deterministic Synthetic Fixtures ==="
 python3 tests/fixtures/generate_fixtures.py --out tests/fixtures/generated
 
-echo "=== 2. Building All 5 Targets (strict C# 5 -langversion:5 -warnaserror) ==="
+echo "=== 2. Building All 6 Targets Across 3 Products (strict C# 5 -langversion:5 -warnaserror) ==="
 ./build.sh all
 
-echo "=== 3. Running Dual Basic Edition Isolation Audit (Eccentric completely absent) ==="
+echo "=== 3. Running Basic & Classic Edition Isolation Audits ==="
 ./build.sh audit-isolation
 
-echo "=== 4. Running Zero-Network & Version PE Audit Across All 5 Binaries ==="
+echo "=== 4. Running Zero-Network & Version PE Audit Across All 6 Binaries ==="
 APP_VER="$(tr -d '[:space:]' < VERSION)"
 mcs -nologo -langversion:5 -optimize+ -out:/tmp/InspectPe.exe tools/InspectPe.cs
+echo "--- Auditing bin/DisplayShot.Classic.exe (expected v1.0.1) ---"
+mono /tmp/InspectPe.exe "bin/DisplayShot.Classic.exe" \
+    --expected-version "1.0.1" \
+    --forbid-type Eccentric \
+    --forbid-type DisplayShot.Common \
+    --forbid-type System.Net.Sockets \
+    --forbid-type HttpListener \
+    --forbid-type TcpListener \
+    --forbid-type WebClient \
+    --forbid-type HttpClient
 for exe in bin/DisplayShot.exe bin/DisplayShot.Basic.Cli.exe bin/DisplayShot.Eccentric.exe bin/DisplayShot.Eccentric.Cli.exe bin/DisplayShot.Mcp.exe; do
     echo "--- Auditing $exe (expected v$APP_VER) ---"
     mono /tmp/InspectPe.exe "$exe" \
@@ -76,7 +86,7 @@ python3 tests/run_heldout_benchmarks.py
 echo "=== 17. Running Adversarial, Basic/Eccentric Parity & Live MCP EOF Revocation Suite ==="
 python3 tests/run_adversarial_suite.py
 
-echo "=== 18. Running P-04 Offline Pack Tool & E-03 5-Tier Release Packager E2E Tests ==="
+echo "=== 18. Running P-04 Offline Pack Tool & E-03 6-Tier Release Packager E2E Tests ==="
 python3 tests/run_pack_and_release_e2e.py
 
 echo "=== 19. Running Design Engineering, WCAG 2.1 AA/AAA Contrast, Asset & DPI Layout Audit ==="

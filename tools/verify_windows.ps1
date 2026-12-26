@@ -21,12 +21,13 @@ Push-Location $RepoRoot
 try {
     Write-Host "=== DisplayShot Windows Hardware Verification ===" -ForegroundColor Cyan
 
-    # 1. Build all 5 targets via Windows csc.exe
+    # 1. Build all 6 targets across 3 products via Windows csc.exe
     & "$RepoRoot\build.cmd" all
     if ($LASTEXITCODE -ne 0) { throw "build.cmd all failed with exit code $LASTEXITCODE" }
 
     # 2. Record binary sizes and SHA-256 hashes
     $binaries = @(
+        "bin\DisplayShot.Classic.exe",
         "bin\DisplayShot.exe",
         "bin\DisplayShot.Basic.Cli.exe",
         "bin\DisplayShot.Eccentric.exe",
@@ -53,17 +54,21 @@ try {
         Write-Warning "Basic GUI exceeded 1.25x regression threshold (211,200 bytes) — owner decision required!"
     }
 
-    # 3. Compile and run PE Auditor against all 5 binaries (zero Eccentric in Basic, zero network refs & v0.1.0 parity in ALL 5)
+    # 3. Compile and run PE Auditor against all 6 binaries (Classic v1.0.1 + five v0.1.0 binaries)
     $appVersion = (Get-Content "$RepoRoot\VERSION" -Raw).Trim()
+    $classicVersion = "1.0.1"
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if (-not (Test-Path $csc)) { $csc = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" }
     & $csc -nologo -optimize+ -out:bin\InspectPe.exe tools\InspectPe.cs
     if ($LASTEXITCODE -ne 0) { throw "InspectPe.cs build failed" }
 
+    & bin\InspectPe.exe bin\DisplayShot.Classic.exe --expected-version $classicVersion --forbid-type Eccentric --forbid-type DisplayShot.Common --forbid-type System.Net.Sockets --forbid-type HttpListener --forbid-type TcpListener --forbid-type WebClient --forbid-type HttpClient --allow-ref mscorlib,System,System.Core,System.Drawing,System.Windows.Forms --expected-resources build\manifests\classic-gui.resources --max-bytes 168960 --baseline-bytes 168960
+    if ($LASTEXITCODE -ne 0) { throw "Classic GUI PE audit failed" }
+
     & bin\InspectPe.exe bin\DisplayShot.exe --expected-version $appVersion --forbid-type Eccentric --forbid-type System.Net.Sockets --forbid-type HttpListener --forbid-type TcpListener --forbid-type WebClient --forbid-type HttpClient --allow-ref mscorlib,System,System.Core,System.Drawing,System.Windows.Forms --expected-resources build\manifests\basic-gui.resources --max-bytes 211200 --baseline-bytes 168960
     if ($LASTEXITCODE -ne 0) { throw "Basic GUI PE audit failed" }
 
-    foreach ($b in $binaries) {
+    foreach ($b in @("bin\DisplayShot.exe", "bin\DisplayShot.Basic.Cli.exe", "bin\DisplayShot.Eccentric.exe", "bin\DisplayShot.Eccentric.Cli.exe", "bin\DisplayShot.Mcp.exe")) {
         & bin\InspectPe.exe $b --expected-version $appVersion --forbid-type System.Net.Sockets --forbid-type HttpListener --forbid-type TcpListener --forbid-type WebClient --forbid-type HttpClient | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Zero-network / version PE audit failed for $b" }
     }
@@ -90,6 +95,7 @@ try {
     # 6. Collect OS / runtime / display report
     $report = @{
         verifiedAtUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+        classicVersion = $classicVersion
         appVersion = $appVersion
         osVersion = [System.Environment]::OSVersion.VersionString
         is64BitOs = [System.Environment]::Is64BitOperatingSystem

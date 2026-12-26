@@ -1,16 +1,17 @@
 # DisplayShot Local Automation & MCP Guide (Protocol v1.0)
 
-DisplayShot exposes a **CLI-first, offline, local** automation interface across both editions, plus an optional protocol-only **MCP stdio adapter** (`DisplayShot.Mcp.exe`). DisplayShot is a local tool invoked by external agent harnesses (Codex, Claude Code, Antigravity, or shell scripts); it does **not** embed an LLM, run an agent runtime, open HTTP/TCP/loopback ports, or implement ACP (see [ADR-008](../adr/ADR-008-mcp-stdio-vs-acp-rejection.md)).
+DisplayShot exposes a **CLI-first, offline, local** automation interface for its two **`v0.1.0`** products (**DisplayShot Basic** and **DisplayShot Eccentric**), plus an optional protocol-only **MCP stdio adapter** (`DisplayShot.Mcp.exe`). **DisplayShot Classic (`v1.0.1` · `DisplayShot.Classic.exe`)** is intentionally standalone GUI-only with zero CLI, IPC, or MCP code. DisplayShot is a local tool invoked by external agent harnesses (Codex, Claude Code, Antigravity, or shell scripts); it does **not** embed an LLM, run an agent runtime, open HTTP/TCP/loopback ports, or implement ACP (see [ADR-008](../adr/ADR-008-mcp-stdio-vs-acp-rejection.md)).
 
-## 1. Deliverables and Edition Separation
+## 1. Deliverables and Product Separation
 
-| Binary | Subsystem | Edition | Purpose |
+| Binary | Subsystem | Product & Version | Purpose |
 |---|---|---|---|
-| `DisplayShot.exe` | GUI (`/target:winexe`) | Basic | Portable minimal screenshot app (`203,776` B Linux Mono; gated `<= 1.25x` of `v1.0.1`), familiar v1.0.1 UX + optional one-shot `--capture-request` approval handoff. |
-| `DisplayShot.Basic.Cli.exe` | Console (`/target:exe`) | Basic | Stateless file inspection/render/export (Basic 7 tools), `.dsproj.json` projects, leases, and Basic one-shot capture. Rejects Eccentric commands (`exit 3`, `not_in_edition`). |
-| `DisplayShot.Eccentric.exe` | GUI (`/target:winexe`) | Eccentric | Full power-user visual workstation (< 1 MB single portable EXE) with 14 annotation tools, live Dark/Light/System themes, pins, history/shelf, beautify/compose, scroll capture, offline OCR/QR/translate/redaction review, GIF/MP4 recording, transient pointing, and same-user named-pipe session host. |
-| `DisplayShot.Eccentric.Cli.exe` | Console (`/target:exe`) | Eccentric | Full canonical CLI covering stateless file ops, compose, projects, live named-pipe companion sessions, documents, pins, scroll stitching (incl. bidirectional), vetted offline OCR/table/formula/QR/translate packs, GIF/MP4 encoding/trim/crop/conversion, and appearance/pointing status. |
-| `DisplayShot.Mcp.exe` | Console (`/target:exe`) | Both (explicit `--edition`) | Optional protocol-only MCP stdio adapter (`~102 KB`) with strict typed JSON Schemas (`additionalProperties: false`), full **51-tool** Eccentric / **17-tool** Basic CLI parity, `notifications/cancelled` forwarding, and automatic live session revocation on EOF. Zero independent render engine, zero sockets. |
+| `DisplayShot.Classic.exe` | GUI (`/target:winexe`) | Classic `v1.0.1` | Simplest standalone screenshot app (`133,632` B MS `csc.exe 4.8` / `135,168` B Mono); zero CLI, IPC, or agent code by design. |
+| `DisplayShot.exe` | GUI (`/target:winexe`) | Basic `v0.1.0` | Portable minimal screenshot app (`166,400` B MS `csc.exe 4.8` / `168,960` B Mono; gated `<= 1.25×` of `v1.0.1`), familiar 7-tool UX + optional one-shot `--capture-request` approval handoff. |
+| `DisplayShot.Basic.Cli.exe` | Console (`/target:exe`) | Basic `v0.1.0` | Stateless file inspection/render/export (Basic 7 tools), `.dsproj.json` projects, leases, and Basic one-shot capture. Rejects Eccentric commands (`exit 3`, `not_in_edition`). |
+| `DisplayShot.Eccentric.exe` | GUI (`/target:winexe`) | Eccentric `v0.1.0` | Full power-user visual workstation (`848,384` B MS `csc.exe 4.8`, < 1 MB single portable EXE) with 14 annotation tools, live Dark/Light/System themes, pins, history/shelf, beautify/compose, scroll capture, offline OCR/QR/translate/redaction review, GIF/MP4 recording, transient pointing, and same-user named-pipe session host. |
+| `DisplayShot.Eccentric.Cli.exe` | Console (`/target:exe`) | Eccentric `v0.1.0` | Full canonical CLI covering stateless file ops, compose, projects, live named-pipe companion sessions, documents, pins, scroll stitching (incl. bidirectional), vetted offline OCR/table/formula/QR/translate packs, GIF/MP4 encoding/trim/crop/conversion, and appearance/pointing status. |
+| `DisplayShot.Mcp.exe` | Console (`/target:exe`) | Basic & Eccentric `v0.1.0` (explicit `--edition`) | Optional protocol-only MCP stdio adapter (`98,304` B MS `csc.exe 4.8`) with strict typed JSON Schemas (`additionalProperties: false`), full **51-tool** Eccentric / **17-tool** Basic CLI parity, `notifications/cancelled` forwarding, and automatic live session revocation on EOF. Zero independent render engine, zero sockets. |
 
 ## 2. Canonical Machine Output & Exit Codes
 
@@ -73,7 +74,7 @@ Every CLI invocation emits **exactly one newline-terminated UTF-8 JSON object** 
 .\DisplayShot.Eccentric.Cli.exe redact propose --workspace "C:\Research" --input "C:\Research\form.png" --pack-dir "C:\DisplayShot\packs\ocr-tesseract" --json
 .\DisplayShot.Eccentric.Cli.exe redact apply   --workspace "C:\Research" --input "C:\Research\form.png" --boxes "C:\Research\boxes.json" --output "C:\Research\redacted.png" --json
 
-# 8. Build & verify a vetted offline provider pack (P-04) and stage 5-tier portable packages (E-03)
+# 8. Build & verify a vetted offline provider pack (P-04) and stage 6-tier portable packages across all 3 products (E-03)
 python tools/pack_tool.py build --pack-dir "C:\DisplayShot\packs\ocr-tesseract" --pack-id "tess-5-x64" --capability ocr_text --engine tesseract --version 5.3.4 --architecture x64 --license Apache-2.0 --executable bin/tesseract.exe --data-dir tessdata --hash-all-data --language eng
 python tools/pack_tool.py verify --pack-dir "C:\DisplayShot\packs\ocr-tesseract" --expected-capability ocr_text --json
 python tools/package_release.py --out dist

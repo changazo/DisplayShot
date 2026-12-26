@@ -170,9 +170,57 @@ audit_isolation() {
         --forbid-type HttpClient \
         --allow-ref mscorlib,System,System.Core,System.Drawing,System.Windows.Forms \
         --expected-version "$app_ver"
+
+    local classic_stage="/tmp/ds-classic-isolation-audit"
+    rm -rf "$classic_stage"
+    mkdir -p "$classic_stage/src" "$classic_stage/build/manifests" "$classic_stage/bin"
+    cp -R "$ROOT_DIR/src/Classic" "$classic_stage/src/Classic"
+    cp -R "$ROOT_DIR/assets" "$classic_stage/assets"
+    cp "$ROOT_DIR/build/manifests/classic-gui.sources" "$classic_stage/build/manifests/classic-gui.sources"
+    cp "$ROOT_DIR/build/manifests/classic-gui.resources" "$classic_stage/build/manifests/classic-gui.resources"
+
+    (
+        cd "$classic_stage"
+        local rsp_c="$classic_stage/bin/classic-gui.mono.rsp"
+        {
+            printf '%s\n' "${MCS_FLAGS[@]}"
+            printf '%s\n' "-target:winexe"
+            printf '%s\n' "-win32icon:assets/app.ico"
+            printf '%s\n' "-r:System.dll" "-r:System.Drawing.dll" "-r:System.Windows.Forms.dll"
+            printf '"-out:%s"\n' "$classic_stage/bin/DisplayShot.Classic.exe"
+            while IFS= read -r res_path; do
+                local base_name
+                base_name="$(basename "$res_path")"
+                printf '"-resource:%s,%s"\n' "$res_path" "$base_name"
+            done < <(read_manifest "build/manifests/classic-gui.resources")
+            while IFS= read -r src_path; do
+                printf '"%s"\n' "$src_path"
+            done < <(read_manifest "build/manifests/classic-gui.sources")
+        } > "$rsp_c"
+        mcs @"$rsp_c"
+    )
+
+    echo "=== Classic GUI (v1.0.1) Standalone Isolation Audit ==="
+    mono "$stage_dir/InspectPe.exe" "$classic_stage/bin/DisplayShot.Classic.exe" \
+        --forbid-type Eccentric \
+        --forbid-type DisplayShot.Common \
+        --forbid-type BasicCaptureHandoff \
+        --forbid-type System.Net.Sockets \
+        --forbid-type HttpListener \
+        --forbid-type TcpListener \
+        --forbid-type WebClient \
+        --forbid-type HttpClient \
+        --allow-ref mscorlib,System,System.Core,System.Drawing,System.Windows.Forms \
+        --expected-resources "$classic_stage/build/manifests/classic-gui.resources" \
+        --expected-version "1.0.1" \
+        --max-bytes 168960 \
+        --baseline-bytes 168960
 }
 
 case "$TARGET" in
+    classic)
+        build_gui_target "classic-gui" "bin/DisplayShot.Classic.exe"
+        ;;
     basic)
         build_gui_target "basic-gui" "bin/DisplayShot.exe"
         ;;
@@ -196,6 +244,7 @@ case "$TARGET" in
         fi
         ;;
     all)
+        build_gui_target "classic-gui" "bin/DisplayShot.Classic.exe"
         build_gui_target "basic-gui" "bin/DisplayShot.exe"
         build_gui_target "eccentric-gui" "bin/DisplayShot.Eccentric.exe"
         build_cli_target "basic-cli" "bin/DisplayShot.Basic.Cli.exe"
@@ -209,7 +258,7 @@ case "$TARGET" in
         ;;
     *)
         echo "Unknown target: $TARGET" >&2
-        echo "Usage: ./build.sh [basic|eccentric|basic-cli|eccentric-cli|mcp|agent|all|audit-isolation]" >&2
+        echo "Usage: ./build.sh [classic|basic|eccentric|basic-cli|eccentric-cli|mcp|agent|all|audit-isolation]" >&2
         exit 1
         ;;
 esac

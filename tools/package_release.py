@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
 """
-DisplayShot Release Manifest & 5-Tier Portable Packager (E-03, P-04, G12).
+DisplayShot Release Manifest & 6-Tier Portable Packager (E-03, P-04, G12).
 
-Stages the 5 separate portable deliverables into `--out` (default: `dist/`):
-  1. DisplayShot-Basic-Core.zip         (DisplayShot.exe + LICENSE + README.md)
-  2. DisplayShot-Basic-Agent-Pack.zip   (DisplayShot.Basic.Cli.exe + DisplayShot.exe + automation docs/schemas + LICENSE)
-  3. DisplayShot-Eccentric-Core.zip     (DisplayShot.Eccentric.exe + LICENSE + README.md)
-  4. DisplayShot-Eccentric-Agent-Pack.zip (DisplayShot.Eccentric.Cli.exe + DisplayShot.Eccentric.exe + automation docs/schemas + LICENSE)
-  5. DisplayShot-Optional-Mcp.zip       (DisplayShot.Mcp.exe + automation docs + LICENSE)
+Stages 6 separate portable deliverables across the 3 DisplayShot products into `--out` (default: `dist/`):
+  1. DisplayShot-Classic.zip              (DisplayShot.Classic.exe v1.0.1 + LICENSE + README.md)
+  2. DisplayShot-Basic-Core.zip           (DisplayShot.exe v0.1.0 + LICENSE + README.md)
+  3. DisplayShot-Basic-Agent-Pack.zip     (DisplayShot.Basic.Cli.exe + DisplayShot.exe + automation docs/schemas + LICENSE)
+  4. DisplayShot-Eccentric-Core.zip       (DisplayShot.Eccentric.exe v0.1.0 + LICENSE + README.md)
+  5. DisplayShot-Eccentric-Agent-Pack.zip (DisplayShot.Eccentric.Cli.exe + DisplayShot.Eccentric.exe + automation docs/schemas + LICENSE)
+  6. DisplayShot-Optional-Mcp.zip         (DisplayShot.Mcp.exe + automation docs + LICENSE)
 
 Emits canonical `release-manifest.json` recording:
 - Source commit SHA, pinned v1.0.1 commit SHA, dirty-tree flag
-- Build toolchain, target arch, protocol version (`1.0`), and HONEST build kind
+- Build toolchain, target arch, protocol version (`1.0`), `classicVersion` (`1.0.1`), `appVersion` (from `VERSION`), and HONEST build kind
   (`linux_mono_cross_build` with `windowsHardwareVerified: false` on Linux;
    never misrepresents Linux cross-builds as Windows-verified releases)
-- PE isolation & zero-network audit results across all 5 EXEs
-- Exact byte sizes & SHA-256 hashes of all 5 EXEs and all 5 portable ZIP tiers
+- PE isolation & zero-network audit results across all 6 EXEs
+- Exact byte sizes & SHA-256 hashes of all 6 EXEs and all 6 portable ZIP tiers
 - Live `system capabilities --json` outputs from Basic & Eccentric CLIs
 - Optional vetted offline pack inventory (verified via `tools/pack_tool.py`)
 """
@@ -35,6 +36,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 import pack_tool  # noqa: E402
 
+CLASSIC_VERSION = "1.0.1"
 V101_BASELINE_BYTES = 168960
 BASIC_MAX_BYTES = 211200  # 1.25x gate
 FORBIDDEN_NETWORK_TYPES = (
@@ -46,6 +48,7 @@ FORBIDDEN_NETWORK_TYPES = (
 )
 
 BINARIES = [
+    ("DisplayShot.Classic.exe", "classic", "DisplayShot-Classic"),
     ("DisplayShot.exe", "basic", "DisplayShot-Basic-Core"),
     ("DisplayShot.Basic.Cli.exe", "basic", "DisplayShot-Basic-Agent-Pack"),
     ("DisplayShot.Eccentric.exe", "eccentric", "DisplayShot-Eccentric-Core"),
@@ -133,10 +136,19 @@ def read_repo_version():
     return ver
 
 
-def audit_binary_pe(inspect_pe_exe, exe_path, is_basic_gui, is_basic_cli, expected_version):
+def audit_binary_pe(inspect_pe_exe, exe_path, is_classic_gui, is_basic_gui, is_basic_cli, expected_version):
     args = [exe_path, "--expected-version", expected_version]
     for t in FORBIDDEN_NETWORK_TYPES:
         args += ["--forbid-type", t]
+    if is_classic_gui:
+        args += [
+            "--forbid-type", "DisplayShot.Eccentric",
+            "--forbid-type", "DisplayShot.Common",
+            "--forbid-type", "BasicCaptureHandoff",
+            "--allow-ref", "mscorlib,System,System.Core,System.Drawing,System.Windows.Forms",
+            "--max-bytes", str(V101_BASELINE_BYTES),
+            "--expected-resources", os.path.join(ROOT, "build", "manifests", "classic-gui.resources"),
+        ]
     if is_basic_gui or is_basic_cli:
         args += ["--forbid-type", "DisplayShot.Eccentric"]
     if is_basic_gui:
@@ -206,12 +218,15 @@ def cmd_package(args):
         exe_path = os.path.join(bin_dir, name)
         size = os.path.getsize(exe_path)
         sha = sha256_file(exe_path)
+        is_classic_gui = (name == "DisplayShot.Classic.exe")
+        expected_ver = CLASSIC_VERSION if is_classic_gui else app_version
         pe_ok, pe_out, pe_doc = audit_binary_pe(
             inspect_pe,
             exe_path,
+            is_classic_gui=is_classic_gui,
             is_basic_gui=(name == "DisplayShot.exe"),
             is_basic_cli=(name == "DisplayShot.Basic.Cli.exe"),
-            expected_version=app_version,
+            expected_version=expected_ver,
         )
         if not pe_ok:
             print(json.dumps({"ok": False, "error": "PE audit failed for %s: %s" % (name, pe_out)}))
@@ -220,7 +235,7 @@ def cmd_package(args):
             "edition": edition,
             "tier": tier,
             "file": "bin/" + name,
-            "appVersion": app_version,
+            "appVersion": expected_ver,
             "assemblyVersion": (pe_doc or {}).get("assemblyVersion", ""),
             "fileVersion": (pe_doc or {}).get("fileVersion", ""),
             "informationalVersion": (pe_doc or {}).get("informationalVersion", ""),
@@ -229,7 +244,11 @@ def cmd_package(args):
             "peAuditPassed": True,
             "zeroNetworkVerified": True,
         }
-        if name == "DisplayShot.exe":
+        if is_classic_gui:
+            rec["v101BaselineBytes"] = V101_BASELINE_BYTES
+            rec["maxAllowedBytes"] = V101_BASELINE_BYTES
+            rec["ratioVsV101"] = round(size / float(V101_BASELINE_BYTES), 4)
+        elif name == "DisplayShot.exe":
             rec["v101BaselineBytes"] = V101_BASELINE_BYTES
             rec["maxAllowedBytes"] = BASIC_MAX_BYTES
             rec["ratioVsV101"] = round(size / float(V101_BASELINE_BYTES), 4)
@@ -273,9 +292,18 @@ def cmd_package(args):
             "dataFileCount": len(pdoc.get("dataFiles", [])),
         })
 
-    # Stage 5 separate portable ZIP tiers
+    # Stage 6 separate portable ZIP tiers across the 3 DisplayShot products
     schemas = schema_v1_files()
     tier_specs = [
+        (
+            "DisplayShot-Classic",
+            "classic",
+            [
+                ("DisplayShot.Classic.exe", os.path.join(bin_dir, "DisplayShot.Classic.exe")),
+                ("LICENSE", os.path.join(ROOT, "LICENSE")),
+                ("README.md", os.path.join(ROOT, "README.md")),
+            ],
+        ),
         (
             "DisplayShot-Basic-Core",
             "basic",
@@ -336,6 +364,7 @@ def cmd_package(args):
         tier_records.append({
             "name": tier_name,
             "edition": edition,
+            "productVersion": CLASSIC_VERSION if edition == "classic" else app_version,
             "archiveFile": zip_name,
             "archiveBytes": os.path.getsize(zip_path),
             "archiveSha256": sha256_file(zip_path),
@@ -346,6 +375,7 @@ def cmd_package(args):
     manifest = {
         "schemaVersion": "1.0",
         "protocolVersion": "1.0",
+        "classicVersion": CLASSIC_VERSION,
         "appVersion": app_version,
         "generatedUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "sourceCommit": head_sha,
@@ -370,6 +400,7 @@ def cmd_package(args):
 
     print(json.dumps({
         "ok": True,
+        "classicVersion": CLASSIC_VERSION,
         "appVersion": app_version,
         "outDir": out_dir,
         "manifestPath": manifest_path,
@@ -377,7 +408,7 @@ def cmd_package(args):
         "buildKind": manifest["buildEnvironment"]["buildKind"],
         "windowsHardwareVerified": manifest["buildEnvironment"]["windowsHardwareVerified"],
         "tierCount": len(tier_records),
-        "tiers": [{"name": t["name"], "bytes": t["archiveBytes"], "sha256": t["archiveSha256"]} for t in tier_records],
+        "tiers": [{"name": t["name"], "version": t["productVersion"], "bytes": t["archiveBytes"], "sha256": t["archiveSha256"]} for t in tier_records],
     }, indent=2))
     return 0
 
@@ -396,14 +427,16 @@ def cmd_verify(args):
     expected_ver = read_repo_version()
     if doc.get("schemaVersion") != "1.0" or doc.get("protocolVersion") != "1.0":
         errors.append("Invalid schemaVersion or protocolVersion.")
+    if doc.get("classicVersion") != CLASSIC_VERSION:
+        errors.append("Manifest classicVersion '%s' does not match '%s'." % (doc.get("classicVersion"), CLASSIC_VERSION))
     if doc.get("appVersion") != expected_ver:
         errors.append("Manifest appVersion '%s' does not match canonical VERSION '%s'." % (doc.get("appVersion"), expected_ver))
     if doc.get("license") != "MIT":
         errors.append("Expected MIT license.")
 
     tiers = doc.get("tiers", [])
-    if len(tiers) != 5:
-        errors.append("Expected exactly 5 portable tiers, found %d." % len(tiers))
+    if len(tiers) != 6:
+        errors.append("Expected exactly 6 portable tiers, found %d." % len(tiers))
 
     for t in tiers:
         zpath = os.path.join(out_dir, t["archiveFile"])
@@ -418,8 +451,12 @@ def cmd_verify(args):
             errors.append("Archive byte size mismatch for %s" % t["archiveFile"])
         with zipfile.ZipFile(zpath, "r") as zf:
             names = set(zf.namelist())
+            if t["name"] == "DisplayShot-Classic":
+                for forbidden in ("DisplayShot.exe", "DisplayShot.Basic.Cli.exe", "DisplayShot.Eccentric.exe", "DisplayShot.Eccentric.Cli.exe", "DisplayShot.Mcp.exe"):
+                    if forbidden in names:
+                        errors.append("Classic archive contains forbidden binary: %s" % forbidden)
             if t["name"] == "DisplayShot-Basic-Core":
-                for forbidden in ("DisplayShot.Eccentric.exe", "DisplayShot.Eccentric.Cli.exe", "DisplayShot.Basic.Cli.exe", "DisplayShot.Mcp.exe"):
+                for forbidden in ("DisplayShot.Classic.exe", "DisplayShot.Eccentric.exe", "DisplayShot.Eccentric.Cli.exe", "DisplayShot.Basic.Cli.exe", "DisplayShot.Mcp.exe"):
                     if forbidden in names:
                         errors.append("Basic-Core archive contains forbidden binary: %s" % forbidden)
             for fentry in t.get("files", []):
@@ -431,6 +468,11 @@ def cmd_verify(args):
                         errors.append("Inner file SHA-256 mismatch: %s in %s" % (fentry["path"], t["archiveFile"]))
 
     bins = doc.get("binaries", {})
+    classic_bin = bins.get("DisplayShot.Classic.exe", {})
+    if classic_bin.get("appVersion") != CLASSIC_VERSION:
+        errors.append("DisplayShot.Classic.exe appVersion must be %s." % CLASSIC_VERSION)
+    if classic_bin.get("bytes", 999999999) > V101_BASELINE_BYTES:
+        errors.append("DisplayShot.Classic.exe exceeds 168,960 B v1.0.1 baseline gate.")
     basic_bin = bins.get("DisplayShot.exe", {})
     if basic_bin.get("bytes", 999999999) > BASIC_MAX_BYTES:
         errors.append("DisplayShot.exe exceeds 211,200 B regression gate.")
@@ -445,7 +487,7 @@ def cmd_verify(args):
 
 
 def main():
-    p = argparse.ArgumentParser(description="DisplayShot E-03 5-tier portable packager & release-manifest tool.")
+    p = argparse.ArgumentParser(description="DisplayShot E-03 6-tier portable packager & release-manifest tool (3 products).")
     p.add_argument("--out", default=os.path.join(ROOT, "dist"), help="Staging output directory (default: dist/)")
     p.add_argument("--pack-dir", action="append", default=[], help="Optional vetted offline pack dir(s) to verify and list")
     p.add_argument("--verify", action="store_true", help="Verify an existing staged dist/ directory against release-manifest.json")

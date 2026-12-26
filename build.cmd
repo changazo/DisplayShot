@@ -2,10 +2,11 @@
 rem Builds DisplayShot editions with the C# compiler that ships with Windows (.NET Framework 4.x).
 rem No SDK or Visual Studio needed.
 rem Usage:
-rem   build.cmd            (default: basic -> bin\DisplayShot.exe)
-rem   build.cmd basic      -> bin\DisplayShot.exe
-rem   build.cmd eccentric  -> bin\DisplayShot.Eccentric.exe
-rem   build.cmd all        -> basic + eccentric (+ any available CLI/MCP manifests)
+rem   build.cmd            (default: basic -> bin\DisplayShot.exe v0.1.0)
+rem   build.cmd classic    -> bin\DisplayShot.Classic.exe (v1.0.1 standalone)
+rem   build.cmd basic      -> bin\DisplayShot.exe (v0.1.0)
+rem   build.cmd eccentric  -> bin\DisplayShot.Eccentric.exe (v0.1.0)
+rem   build.cmd all        -> classic + basic + eccentric + CLIs + MCP (all 6 binaries)
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
@@ -20,6 +21,10 @@ if not exist "bin" mkdir "bin"
 set "TARGET=%~1"
 if "%TARGET%"=="" set "TARGET=basic"
 
+if /i "%TARGET%"=="classic" (
+    call :build_gui classic-gui "src\Classic\app.manifest" "bin\DisplayShot.Classic.exe"
+    exit /b !errorlevel!
+)
 if /i "%TARGET%"=="basic" (
     call :build_gui basic-gui "src\Basic\app.manifest" "bin\DisplayShot.exe"
     exit /b !errorlevel!
@@ -47,6 +52,7 @@ if /i "%TARGET%"=="agent" (
     exit /b 0
 )
 if /i "%TARGET%"=="all" (
+    call :build_gui classic-gui "src\Classic\app.manifest" "bin\DisplayShot.Classic.exe" || exit /b 1
     call :build_gui basic-gui "src\Basic\app.manifest" "bin\DisplayShot.exe" || exit /b 1
     call :build_gui eccentric-gui "src\Eccentric\app.manifest" "bin\DisplayShot.Eccentric.exe" || exit /b 1
     if exist "build\manifests\basic-cli.sources" (
@@ -62,7 +68,7 @@ if /i "%TARGET%"=="all" (
 )
 
 echo Unknown build target: %TARGET%
-echo Valid targets: basic, eccentric, all, basic-cli, eccentric-cli, mcp, agent
+echo Valid targets: classic, basic, eccentric, all, basic-cli, eccentric-cli, mcp, agent
 exit /b 1
 
 :build_gui

@@ -26,7 +26,7 @@ jobs:
           chmod +x build.sh tests/run_all.sh
           ./tests/run_all.sh
 
-      - name: Stage & Verify 5-Tier Portable Bundles (Linux Cross-Build Staging)
+      - name: Stage & Verify 6 Portable Bundles Across All 3 Products (Linux Cross-Build Staging)
         run: |
           python3 tools/package_release.py --out dist
           python3 tools/package_release.py --verify --out dist
@@ -39,9 +39,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Compile Basic Edition Isolated & All 5 Targets via Native csc.exe
+      - name: Compile Classic, Basic Isolated & All 6 Targets via Native csc.exe
         shell: cmd
         run: |
+          build.cmd classic
           build.cmd basic
           build.cmd all
 
@@ -50,7 +51,7 @@ jobs:
         run: |
           powershell -ExecutionPolicy Bypass -File tools/verify_windows.ps1
 
-      - name: Stage & Verify 5-Tier Windows Portable Packages
+      - name: Stage & Verify 6 Windows Portable Packages
         shell: pwsh
         run: |
           python tools/package_release.py --out dist
